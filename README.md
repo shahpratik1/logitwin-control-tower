@@ -1,135 +1,202 @@
 # LogiTwin Control Tower
 
-**A full-stack logistics control tower with real-time data and digital twin simulation.** Built as a job pitch for a logistics digitalization/operations role at Seifert Logistics Group.
+**A full-stack logistics control tower with real-time data and digital twin simulation.** Built as a job pitch for a logistics digitalization / operations role at Seifert Logistics Group.
 
-[![CI](https://github.com/pratikshah/logitwin-control-tower/actions/workflows/ci.yml/badge.svg)](https://github.com/pratikshah/logitwin-control-tower/actions/workflows/ci.yml)
+[![CI](https://github.com/shahpratik1/logitwin-control-tower/actions/workflows/ci.yml/badge.svg)](https://github.com/shahpratik1/logitwin-control-tower/actions/workflows/ci.yml)
 
-## 🎯 The Pitch
+---
 
-This project demonstrates end-to-end full-stack engineering for a logistics control tower:
+## 🎯 The Pitch (30 Seconds)
 
-| Feature | What it shows |
-|---------|---------------|
-| **Rust + Axum backend** | Systems-level engineering, type-safe APIs, high performance |
-| **Next.js + Tailwind dashboard** | Modern frontend, responsive, real-time updates |
-| **Digital twin toggle** | Real mode vs. simulation mode — test without live data |
-| **PostgreSQL + Redis** | Production-grade data stack |
-| **GitHub Actions CI/CD** | Automated test, lint, build, deploy |
-| **Vercel + Railway deployment** | Cloud-native, free-tier hosting |
+Seifert Logistics moves freight across 45+ European locations. Operations teams need real-time visibility into fleet, orders, and warehouse capacity — plus a way to test routing and incident response without risking live shipments.
+
+**LogiTwin Control Tower** delivers exactly that:
+
+| Module | What it does |
+|--------|--------------|
+| **Fleet Management** | Live vehicle tracking, ETAs, fuel levels, driver assignment |
+| **Order Control** | Inbound/outbound orders, priority routing, status tracking |
+| **Warehouse Ops** | Dock door allocation, capacity utilization, congestion alerts |
+| **Digital Twin** | Toggle between real API data and simulated logistics |
+| **Incident Injection** | Test disruptions (traffic, breakdowns, weather, port congestion) |
+
+**The differentiator:** A one-click toggle between **Real Mode** and **Digital Twin Mode**. The digital twin is a Rust-powered simulation engine that generates realistic logistics events — perfect for demos, stakeholder reviews, and stress testing without touching live data.
+
+---
+
+## 📸 Screenshots
+
+> Add screenshots here after running locally:
+> 1. `http://localhost:3000` — Dashboard with KPI cards
+> 2. `http://localhost:3000/fleet` — Vehicle tracking table
+> 3. `http://localhost:3000/simulation` — Digital twin with toggle and incident injection
+
+Suggested screenshot names: `docs/screenshots/dashboard.png`, `docs/screenshots/fleet.png`, `docs/screenshots/simulation.png`
+
+---
+
+## 🚀 One-Command Local Run
+
+No cloud accounts. No credit cards. No external services.
+
+### Option A: Docker Compose (easiest)
+
+```bash
+# Clone
+git clone https://github.com/shahpratik1/logitwin-control-tower.git
+cd logitwin-control-tower
+
+# Start everything
+make docker-up
+
+# Open the dashboard
+open http://localhost:3000
+```
+
+### Option B: Native (no Docker)
+
+```bash
+# Terminal 1: Start the Rust API
+cd apps/api
+cargo run
+
+# Terminal 2: Start the Next.js frontend
+cd apps/web
+npm install
+npm run dev
+
+# Open the dashboard
+open http://localhost:3000
+```
+
+### Option C: Make targets
+
+```bash
+make help          # Show all available commands
+make run           # Start API + frontend together
+make demo          # Start in Digital Twin mode
+make test          # Run all tests
+make lint          # Run clippy + ESLint
+make build         # Build for production
+```
+
+---
 
 ## 🏗️ Architecture
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                    Vercel (Free Tier)                       │
-│              Next.js 14 + React + Tailwind                  │
-│              Dashboard, Charts, Map, Digital Twin UI        │
-└──────────────────────────────┬──────────────────────────────┘
-                               │ HTTPS / REST + WebSocket
-┌──────────────────────────────▼──────────────────────────────┐
-│              Railway / Render (Free Tier)                   │
-│              Rust Backend (Axum framework)                  │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐      │
-│  │ API Layer    │  │ Digital Twin │  │ Simulation   │      │
-│  │ (REST + WS)  │  │ Engine       │  │ Data Gen     │      │
-│  └──────┬───────┘  └──────┬───────┘  └──────┬───────┘      │
-│         │                 │                 │              │
-│         └─────────────────┼─────────────────┘              │
-│                           ▼                                │
-│              PostgreSQL (Neon)  +  Redis (Upstash)         │
-└─────────────────────────────────────────────────────────────┘
+```mermaid
+graph TB
+    subgraph Frontend [Next.js 14 + Tailwind]
+        A[Dashboard] --> B[KPI Cards]
+        B --> C[Fleet Table]
+        C --> D[Order Control]
+        D --> E[Warehouse Ops]
+        E --> F[Digital Twin Toggle]
+    end
+
+    subgraph Backend [Rust + Axum]
+        G[REST API] --> H[KPIs]
+        G --> I[Fleet Queries]
+        G --> J[Order Management]
+        G --> K[Simulation Engine]
+    end
+
+    subgraph Database [SQLite - embedded]
+        L[(logitwin.db)]
+    end
+
+    F --> G
+    G --> L
+    K --> L
 ```
 
-## 🚀 Live Demo
+- **Frontend:** Next.js 14, React, Tailwind CSS, Lucide icons
+- **Backend:** Rust + Axum — memory-safe, high-performance, deterministic simulation
+- **Database:** SQLite — zero-config, embedded in the binary, no external service needed
+- **CI/CD:** GitHub Actions — Rust clippy + tests, Next.js lint + build on every push
 
-- **Frontend (Vercel):** https://logitwin-control-tower.vercel.app
-- **Backend API (Railway):** https://logitwin-api.up.railway.app
-- **API Docs:** https://logitwin-api.up.railway.app/docs/openapi.json
-
-## 📂 Project Structure
-
-```
-logitwin-control-tower/
-├── apps/
-│   ├── web/                 # Next.js 14 frontend → Vercel
-│   └── api/                 # Rust Axum backend → Railway
-├── packages/
-│   └── shared/              # Shared types/schemas
-├── simulation/              # Digital twin engine (Rust)
-├── docker/
-│   └── docker-compose.yml   # Local dev stack
-├── .github/workflows/
-│   ├── ci.yml               # Test, clippy, build, lint
-│   └── cd.yml               # Deploy to Vercel + Railway
-├── README.md
-└── pitch-deck.md            # One-pager for the recruiter
-```
+---
 
 ## 🛠️ Tech Stack
 
 | Layer | Technology | Why |
 |-------|-----------|-----|
-| Frontend | Next.js 14, React, Tailwind, shadcn, Recharts, Leaflet | Fast, modern, free on Vercel |
-| Backend | **Rust + Axum** | Memory-safe, blazing fast, production-ready |
+| Frontend | Next.js 14, React, Tailwind, Lucide | Modern, fast, easy to deploy |
+| Backend | **Rust + Axum** | Systems-level engineering, fearless concurrency |
 | Simulation | Pure Rust event engine | Deterministic, testable digital twin |
-| Database | PostgreSQL (Neon free) | Serverless, managed |
-| Cache/Realtime | Redis (Upstash free) | WebSocket pub/sub |
-| CI/CD | GitHub Actions | Automated testing and deployment |
-| Hosting | Vercel + Railway | Free tier, zero config |
+| Database | SQLite | Zero-config, embedded, portable |
+| CI/CD | GitHub Actions | Automated test, lint, build on every push |
+| Container | Docker Compose | One-command local run |
 
-## 🧪 Digital Twin
+---
 
-The core differentiator: a toggle between **real API data** and a **Rust-powered digital twin simulation**.
+## 🧪 How to Test the Digital Twin
 
-- **Real mode:** Connects to live fleet, order, and warehouse APIs
-- **Simulation mode:** Generates synthetic logistics events (vehicle movements, order pickups, delays, incidents)
-- **Tick simulation:** Advance the simulation one step at a time
-- **Incident injection:** Simulate traffic delays, vehicle breakdowns, weather disruptions, port congestion
+1. Start the app (see above)
+2. Open `http://localhost:3000/simulation`
+3. **Toggle** to "Digital Twin" mode
+4. Click **"⚡ Run Simulation Tick"** — watch new logistics events generate
+5. Click **"🚦 Traffic Delay"** or **"🔧 Vehicle Breakdown"** — inject an incident
+6. Watch the KPI dashboard update with the incident reflected
 
-This lets recruiters test the system without needing real data access.
-
-## 📋 API Endpoints
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/health` | Health check |
-| GET | `/api/v1/kpis` | Dashboard KPI metrics |
-| GET | `/api/v1/fleet` | List all vehicles |
-| GET | `/api/v1/fleet/:id` | Get vehicle details |
-| GET | `/api/v1/orders` | List orders |
-| POST | `/api/v1/orders` | Create order |
-| GET | `/api/v1/orders/:id` | Get order details |
-| GET | `/api/v1/warehouse` | List warehouses |
-| GET | `/api/v1/warehouse/docks` | List dock doors |
-| GET | `/api/v1/simulation/mode` | Get current mode |
-| POST | `/api/v1/simulation/mode` | Set real/simulation mode |
-| POST | `/api/v1/simulation/tick` | Advance simulation tick |
-| POST | `/api/v1/simulation/incident` | Inject incident |
-| POST | `/api/v1/simulation/reset` | Reset simulation |
-| GET | `/ws` | WebSocket live updates |
-| GET | `/docs/openapi.json` | API specification |
-
-## 🛠️ Local Development
+### API Testing with curl
 
 ```bash
-# Clone
-git clone https://github.com/pratikshah/logitwin-control-tower.git
-cd logitwin-control-tower
+# Health check
+curl http://localhost:8080/health
 
-# Start local stack (PostgreSQL + Redis + API)
-docker-compose up -d
+# Switch to simulation mode
+curl -X POST http://localhost:8080/api/v1/simulation/mode \
+  -H "Content-Type: application/json" \
+  -d '{"mode": "simulation"}'
 
-# Run Rust backend
-cd apps/api
-cargo run
+# Run a simulation tick
+curl -X POST http://localhost:8080/api/v1/simulation/tick
 
-# Run Next.js frontend
-cd apps/web
-npm install
-npm run dev
+# Inject a vehicle breakdown
+curl -X POST http://localhost:8080/api/v1/simulation/incident \
+  -H "Content-Type: application/json" \
+  -d '{"incident_type": "vehicle_breakdown", "severity": "high"}'
 
-# Open http://localhost:3000
+# View updated KPIs
+curl http://localhost:8080/api/v1/kpis
 ```
+
+Full API reference: [`docs/api-examples.md`](docs/api-examples.md)
+
+---
+
+## 📄 Pitch Deck
+
+[`pitch-deck.md`](pitch-deck.md) — Recruiter-ready one-pager with slides covering the problem, solution, tech stack, architecture, and next steps.
+
+---
+
+## 📹 Demo Video
+
+Record a 2-minute Loom showing the dashboard, digital twin toggle, and incident injection. See [`.github/DEMO.md`](.github/DEMO.md) for a scene-by-scene guide and script.
+
+---
+
+## 🛠️ Project Structure
+
+```
+logitwin-control-tower/
+├── apps/
+│   ├── web/                 # Next.js 14 frontend
+│   └── api/                 # Rust Axum backend
+├── docs/
+│   └── api-examples.md      # curl examples for every endpoint
+├── .github/
+│   ├── workflows/           # CI/CD (GitHub Actions)
+│   └── DEMO.md              # Demo recording guide
+├── docker-compose.yml       # One-command local run
+├── Makefile                 # Development shortcuts
+├── README.md
+└── pitch-deck.md            # Recruiter pitch deck
+```
+
+---
 
 ## 🧪 Testing
 
@@ -137,13 +204,27 @@ npm run dev
 # Rust backend tests
 cd apps/api
 cargo test
-cargo clippy --all-targets
+cargo clippy --all-targets -- -D warnings
 
-# Frontend build & lint
+# Frontend build check
 cd apps/web
 npm run build
 npm run lint
+
+# Or everything at once
+make test
 ```
+
+---
+
+## 👨‍💻 About Me
+
+**Pratik Shah** — Full-stack engineer with a focus on systems programming (Rust) and modern web development (Next.js). This project demonstrates end-to-end full-stack engineering for logistics operations: frontend, backend, database, simulation, testing, and CI/CD.
+
+- **GitHub:** https://github.com/shahpratik1
+- **Repo:** https://github.com/shahpratik1/logitwin-control-tower
+
+---
 
 ## 📄 License
 

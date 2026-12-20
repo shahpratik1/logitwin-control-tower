@@ -19,8 +19,7 @@ RUN apt-get update && apt-get install -y libssl3 ca-certificates && rm -rf /var/
 COPY --from=builder /app/target/release/logitwin-api /app/logitwin-api
 COPY --from=builder /app/migrations ./migrations
 
-ENV DATABASE_URL=postgres://logitwin:logitwin@db:5432/logitwin
-ENV REDIS_URL=redis://redis:6379
+ENV DATABASE_URL=logitwin.db
 ENV MODE=real
 ENV RUST_LOG=info
 

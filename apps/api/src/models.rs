@@ -6,7 +6,7 @@ use utoipa::ToSchema;
 
 /// System-wide mode: "real" uses live API data, "simulation" uses the digital twin
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Type, ToSchema)]
-#[sqlx(type_name = "sim_mode", rename_all = "lowercase")]
+#[sqlx(rename_all = "lowercase")]
 pub enum SimMode {
     Real,
     Simulation,
@@ -69,7 +69,7 @@ pub struct Vehicle {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type, ToSchema)]
-#[sqlx(type_name = "vehicle_status", rename_all = "lowercase")]
+#[sqlx(rename_all = "lowercase")]
 pub enum VehicleStatus {
     Idle,
     EnRoute,
@@ -129,7 +129,7 @@ pub struct Order {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type, ToSchema)]
-#[sqlx(type_name = "order_status", rename_all = "lowercase")]
+#[sqlx(rename_all = "lowercase")]
 pub enum OrderStatus {
     Pending,
     Assigned,
@@ -171,7 +171,7 @@ impl FromStr for OrderStatus {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type, ToSchema)]
-#[sqlx(type_name = "priority", rename_all = "lowercase")]
+#[sqlx(rename_all = "lowercase")]
 pub enum Priority {
     Low,
     Normal,
@@ -215,7 +215,7 @@ pub struct Warehouse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type, ToSchema)]
-#[sqlx(type_name = "warehouse_status", rename_all = "lowercase")]
+#[sqlx(rename_all = "lowercase")]
 pub enum WarehouseStatus {
     Normal,
     Congested,
@@ -254,7 +254,7 @@ pub struct Dock {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type, ToSchema)]
-#[sqlx(type_name = "dock_status", rename_all = "lowercase")]
+#[sqlx(rename_all = "lowercase")]
 pub enum DockStatus {
     Available,
     Occupied,

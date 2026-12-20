@@ -19,12 +19,10 @@ async fn main() {
         .with(tracing_subscriber::fmt::layer())
         .init();
 
-    let database_url = std::env::var("DATABASE_URL").expect("DATABASE_URL must be set");
-    let redis_url = std::env::var("REDIS_URL").expect("REDIS_URL must be set");
+    let database_url = std::env::var("DATABASE_URL").unwrap_or_else(|_| "logitwin.db".to_string());
     let mode = std::env::var("MODE").unwrap_or_else(|_| "real".to_string());
 
     let pool = db::create_pool(&database_url).await.expect("failed to create db pool");
-    let redis_client = db::create_redis(&redis_url).expect("failed to create redis client");
 
     // Run migrations
     db::run_migrations(&pool).await.expect("failed to run migrations");
@@ -57,11 +55,9 @@ async fn main() {
         .route("/api/v1/simulation/tick", post(routes::simulation_tick))
         .route("/api/v1/simulation/incident", post(routes::inject_incident))
         .route("/api/v1/simulation/reset", post(routes::reset_simulation))
-        // WebSocket for live updates
-        .route("/ws", axum::routing::get(routes::ws_handler))
         // CORS + state
         .layer(tower_http::cors::CorsLayer::permissive())
-        .with_state(routes::AppState { pool, redis_client });
+        .with_state(routes::AppState { pool });
 
     let addr = SocketAddr::from(([0, 0, 0, 0], 8080));
     tracing::info!("listening on {}", addr);

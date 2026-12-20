@@ -2,11 +2,9 @@ use crate::db;
 use crate::models::*;
 use crate::simulation::SimulationEngine;
 use axum::{
-    extract::{Path, State, WebSocketUpgrade},
+    extract::{Path, State},
     http::StatusCode,
     response::Json,
-    routing::get,
-    Router,
 };
 use serde::Deserialize;
 use std::sync::Arc;
@@ -14,7 +12,6 @@ use tokio::sync::Mutex;
 
 pub struct AppState {
     pub pool: db::DatabasePool,
-    pub redis_client: redis::Client,
     pub sim_engine: Arc<Mutex<SimulationEngine>>,
 }
 
@@ -35,17 +32,14 @@ pub fn routes() -> Router<AppStateRef> {
         .route("/api/v1/simulation/tick", post(simulation_tick))
         .route("/api/v1/simulation/incident", post(inject_incident))
         .route("/api/v1/simulation/reset", post(reset_simulation))
-        .route("/ws", get(ws_handler))
 }
 
 async fn health(State(state): State<AppStateRef>) -> Json<serde_json::Value> {
     let db_healthy = state.pool.acquire().await.is_ok();
-    let redis_healthy = state.redis_client.get_connection().is_ok();
 
     Json(serde_json::json!({
-        "status": if db_healthy && redis_healthy { "healthy" } else { "degraded" },
+        "status": if db_healthy { "healthy" } else { "degraded" },
         "database": db_healthy,
-        "redis": redis_healthy,
         "timestamp": chrono::Utc::now(),
         "version": "0.1.0",
     }))
@@ -299,26 +293,4 @@ async fn reset_simulation(State(state): State<AppStateRef>) -> Json<serde_json::
         "message": "Simulation state reset",
         "timestamp": chrono::Utc::now(),
     }))
-}
-
-async fn ws_handler(ws: WebSocketUpgrade, State(state): State<AppStateRef>) -> axum::response::Response {
-    ws.on_upgrade(move |socket| handle_socket(socket, state))
-}
-
-async fn handle_socket(mut socket: axum::extract::ws::WebSocket, state: AppStateRef) {
-    let mut interval = tokio::time::interval(tokio::time::Duration::from_secs(5));
-
-    loop {
-        tokio::select! {
-            _ = interval.tick() => {
-                let payload = serde_json::json!({
-                    "type": "kpi_update",
-                    "timestamp": chrono::Utc::now(),
-                });
-                if socket.send(axum::extract::ws::Message::Text(payload.to_string())).await.is_err() {
-                    break;
-                }
-            }
-        }
-    }
 }

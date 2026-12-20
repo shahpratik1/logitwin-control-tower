@@ -14,10 +14,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid = { version = "1", features = ["v4"] }
 chrono = { version = "0.4", features = ["serde"] }
 rand = "0.8"
-sqlx = { version = "0.7", features = ["runtime-tokio-rustls", "postgres", "migrate"] }
-redis = { version = "0.24", features = ["tokio-comp"] }
-utoipa = "0.8"
-utoipa-swagger-ui = "0.6"
+sqlx = { version = "0.7", features = ["runtime-tokio-rustls", "sqlite"] }
 dotenvy = "0.15"
 
 [dev-dependencies]

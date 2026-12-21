@@ -13,9 +13,21 @@ interface SimulationTickResult {
   timestamp: string;
 }
 
+interface SimulationEvent {
+  id: string;
+  tick_id: number | null;
+  event_type: string;
+  message: string;
+  entity_type: string | null;
+  entity_id: string | null;
+  details: string | null;
+  created_at: string;
+}
+
 export default function SimulationPage() {
   const [mode, setMode] = useState<string>("real");
   const [tickResult, setTickResult] = useState<SimulationTickResult | null>(null);
+  const [events, setEvents] = useState<SimulationEvent[]>([]);
   const [loading, setLoading] = useState(false);
   const [modeLoading, setModeLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -23,9 +35,15 @@ export default function SimulationPage() {
 
   useEffect(() => {
     let active = true;
-    fetchJson<{ mode: string }>("/api/v1/simulation/mode")
-      .then((data) => {
-        if (active) setMode(data.mode);
+    Promise.all([
+      fetchJson<{ mode: string }>("/api/v1/simulation/mode"),
+      fetchJson<SimulationEvent[]>("/api/v1/simulation/events"),
+    ])
+      .then(([modeData, eventData]) => {
+        if (active) {
+          setMode(modeData.mode);
+          setEvents(eventData);
+        }
       })
       .catch((loadError: unknown) => {
         if (active) setError(loadError instanceof Error ? loadError.message : "Simulation mode could not be loaded.");
@@ -51,6 +69,18 @@ export default function SimulationPage() {
     }
   };
 
+  const refreshEvents = async () => {
+    try {
+      setEvents(await fetchJson<SimulationEvent[]>("/api/v1/simulation/events"));
+    } catch (loadError) {
+      setError(
+        loadError instanceof Error
+          ? `Action completed, but scenario history could not be refreshed: ${loadError.message}`
+          : "Action completed, but scenario history could not be refreshed.",
+      );
+    }
+  };
+
   const runTick = async () => {
     setLoading(true);
     setError(null);
@@ -58,6 +88,7 @@ export default function SimulationPage() {
     try {
       setTickResult(await postJson<SimulationTickResult>("/api/v1/simulation/tick", {}));
       setNotice("Simulation advanced by one tick.");
+      await refreshEvents();
     } catch (actionError) {
       setError(actionError instanceof Error ? actionError.message : "The simulation could not be advanced.");
     } finally {
@@ -70,12 +101,13 @@ export default function SimulationPage() {
     setError(null);
     setNotice(null);
     try {
-      await postJson("/api/v1/simulation/incident", {
+      const result = await postJson<{ message: string }>("/api/v1/simulation/incident", {
         incident_type: type,
         target_id: null,
         severity: "high",
       });
-      setNotice("Scenario added to the digital twin.");
+      setNotice(result.message);
+      await refreshEvents();
     } catch (actionError) {
       setError(actionError instanceof Error ? actionError.message : "The scenario could not be added.");
     } finally {
@@ -88,9 +120,10 @@ export default function SimulationPage() {
     setError(null);
     setNotice(null);
     try {
-      await postJson("/api/v1/simulation/reset", {});
+      const result = await postJson<{ message: string }>("/api/v1/simulation/reset", {});
       setTickResult(null);
-      setNotice("The digital twin has been reset.");
+      setEvents([]);
+      setNotice(result.message);
     } catch (actionError) {
       setError(actionError instanceof Error ? actionError.message : "The digital twin could not be reset.");
     } finally {
@@ -141,7 +174,7 @@ export default function SimulationPage() {
             <Play aria-hidden="true" className="h-4 w-4 text-[#53785d]" /> Advance scenario
           </h2>
           <p className="mb-5 text-sm leading-6 text-[#68756e]">
-            Advance the digital twin by one tick and inspect the response returned by the simulation service.
+            Move one vehicle through its next status and position step. Changes are isolated to the simulation overlay; reset restores the source fleet data.
           </p>
           <button
             onClick={() => void runTick()}
@@ -194,7 +227,7 @@ export default function SimulationPage() {
             type="button"
             disabled={mode !== "simulation" || loading || modeLoading}
             onClick={() => {
-              if (window.confirm("Reset the current digital twin scenario?")) void resetSim();
+              if (window.confirm("Reset simulated vehicle state to the operational records and clear the scenario history?")) void resetSim();
             }}
             className="mt-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium text-[#68756e] hover:bg-[#f5f6f3] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c96f4a]"
           >
@@ -220,6 +253,35 @@ export default function SimulationPage() {
               ))}
             </ul>
           )}
+
+          <section aria-labelledby="scenario-history-title" className="mb-7 overflow-hidden rounded-xl border border-[#e5e8e2] bg-white shadow-[0_1px_3px_rgba(27,39,32,0.04)]">
+            <div className="flex items-center justify-between border-b border-[#edf0eb] px-5 py-4">
+              <div>
+                <h2 id="scenario-history-title" className="text-sm font-semibold text-[#2c3d33]">Scenario event history</h2>
+                <p className="mt-0.5 text-xs text-[#626e66]">Persisted events from the digital twin service</p>
+              </div>
+              <span className="rounded-full bg-[#f2f4ef] px-2.5 py-1 text-xs font-medium text-[#53665a]">{events.length} events</span>
+            </div>
+            {modeLoading ? (
+              <p role="status" className="px-5 py-8 text-center text-sm text-[#68756e]">Loading scenario history…</p>
+            ) : events.length === 0 ? (
+              <p className="px-5 py-8 text-center text-sm text-[#68756e]">No scenario events yet. Run a tick or inject a scenario to begin.</p>
+            ) : (
+              <ol className="divide-y divide-[#edf0eb]">
+                {events.map((event) => (
+                  <li key={event.id} className="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-[#33463a]">{event.message}</p>
+                      <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-[#7b877f]">
+                        {event.tick_id ? `Tick ${event.tick_id} · ` : ""}{event.event_type.replaceAll("_", " ")}
+                      </p>
+                    </div>
+                    <time className="shrink-0 text-xs text-[#7b877f]" dateTime={event.created_at}>{new Date(event.created_at).toLocaleString()}</time>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
         </section>
       )}
 

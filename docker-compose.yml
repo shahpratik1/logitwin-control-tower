@@ -6,7 +6,7 @@ services:
     ports:
       - "8080:8080"
     environment:
-      DATABASE_URL: sqlite:///app/data/logitwin.db
+      DATABASE_URL: sqlite:///app/data/logitwin-demo.db
       MODE: simulation
       RUST_LOG: info
     volumes:

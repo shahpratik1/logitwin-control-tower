@@ -1,8 +1,8 @@
 # API Reference — LogiTwin Control Tower
 
-Base URL: `http://localhost:8080` (local dev)
+Base URL: `http://localhost:8080` (local demo)
 
-All endpoints return JSON. Content-Type: `application/json`.
+All endpoints return JSON. The app has no external WMS, ERP, vehicle-telematics, robotics, or additive-manufacturing integrations. `MODE=real` reads configured SQLite operational rows; the project does not import live data automatically.
 
 ---
 
@@ -12,7 +12,7 @@ All endpoints return JSON. Content-Type: `application/json`.
 curl http://localhost:8080/health
 ```
 
-**Response:**
+**Example response:**
 ```json
 {
   "status": "healthy",
@@ -42,6 +42,8 @@ curl http://localhost:8080/api/v1/kpis
   "mode": "real"
 }
 ```
+
+The rates shown here are demo values; vehicle, pending-order, and delayed-order counts are read from SQLite.
 
 ---
 
@@ -134,6 +136,44 @@ curl http://localhost:8080/api/v1/warehouse/docks
 
 ---
 
+## Innovation Assessments
+
+### Read site metrics and the latest assessments
+
+```bash
+curl http://localhost:8080/api/v1/innovation
+```
+
+Returns an object with `sites` and `assessments` arrays. Each site is based on a warehouse; assessments are persisted and linked to a warehouse ID.
+
+### Create a proposal
+
+The `initiative` must be `robotics` or `additive_manufacturing`. `details` must contain 4–500 characters. A newly created assessment has status `screening`.
+
+```bash
+curl -X POST http://localhost:8080/api/v1/innovation/assessments \
+  -H "Content-Type: application/json" \
+  -d '{
+    "initiative": "robotics",
+    "warehouse_id": "WAREHOUSE_ID",
+    "details": "Assess an assisted pallet-movement pilot for the outbound staging area."
+  }'
+```
+
+### Update its screening status
+
+Allowed values: `screening`, `approved`, `declined`.
+
+```bash
+curl -X PATCH http://localhost:8080/api/v1/innovation/assessments/ASSESSMENT_ID \
+  -H "Content-Type: application/json" \
+  -d '{"status": "approved"}'
+```
+
+These are persisted planning assessments; they do not activate or control equipment.
+
+---
+
 ## Digital Twin / Simulation
 
 ### Get current mode
@@ -145,6 +185,8 @@ curl http://localhost:8080/api/v1/simulation/mode
 **Response:** `{"mode": "real"}` or `{"mode": "simulation"}`
 
 ### Set mode (real ↔ simulation)
+
+The selected mode is held in API process memory. Selecting simulation seeds the sample operational dataset only if the operational tables are empty.
 
 ```bash
 # Switch to simulation mode
@@ -158,34 +200,34 @@ curl -X POST http://localhost:8080/api/v1/simulation/mode \
   -d '{"mode": "real"}'
 ```
 
-### Run simulation tick
+### Run a simulation tick
 
-Generates new logistics events (vehicle moves, order pickups, delays):
+Simulation-only writes return `409 Conflict` unless the API is currently in simulation mode. A tick advances one eligible vehicle in the separate shadow state: position, status, and fuel are changed there, and an event is persisted. Operational `vehicles` rows are not changed.
 
 ```bash
 curl -X POST http://localhost:8080/api/v1/simulation/tick
 ```
 
-**Response:**
+**Example response:**
 ```json
 {
   "tick_id": 1,
-  "events_generated": 3,
-  "events": ["VehicleEnRoute", "OrderPickedUp", "DelayAlert"],
+  "events_generated": 1,
+  "events": ["SL-1234 moved to 48.4100, 9.9841; status idle → en_route."],
   "mode": "simulation",
-  "timestamp": "2024-01-15T10:30:00Z"
+  "timestamp": "2026-12-21T10:30:00Z"
 }
 ```
 
-### Inject an incident
+### Inject a scenario incident
 
-Test alerting and rerouting under disruption:
+`incident_type` must be `traffic_delay`, `vehicle_breakdown`, `weather_disruption`, or `port_congestion`; `severity` must be `low`, `medium`, or `high`. A vehicle breakdown marks one simulated vehicle for maintenance. The other incident types are saved as scenario events; they do not change routes or operational order records.
 
 ```bash
 curl -X POST http://localhost:8080/api/v1/simulation/incident \
   -H "Content-Type: application/json" \
   -d '{
-    "incident_type": "traffic_delay",
+    "incident_type": "vehicle_breakdown",
     "target_id": null,
     "severity": "high"
   }'
@@ -195,15 +237,26 @@ curl -X POST http://localhost:8080/api/v1/simulation/incident \
 ```json
 {
   "incident_id": "550e8400-e29b-41d4-a716-446655440002",
-  "incident_type": "traffic_delay",
-  "target_id": null,
+  "incident_type": "vehicle_breakdown",
+  "target_id": "550e8400-e29b-41d4-a716-446655440003",
   "severity": "high",
   "status": "active",
+  "message": "SL-1234 marked for maintenance in the simulated scenario.",
   "timestamp": "2024-01-15T10:30:00Z"
 }
 ```
 
-### Reset simulation
+### Read recent scenario events
+
+Returns an array with up to 50 events, newest first:
+
+```bash
+curl http://localhost:8080/api/v1/simulation/events
+```
+
+### Reset simulated state and events
+
+Available only in simulation mode. Clears the shadow state and event history; the next fleet read falls back to operational records.
 
 ```bash
 curl -X POST http://localhost:8080/api/v1/simulation/reset
@@ -231,14 +284,15 @@ curl -X POST http://localhost:8080/api/v1/simulation/mode \
   -H "Content-Type: application/json" \
   -d '{"mode": "simulation"}'
 
-# 4. Run a simulation tick
+# 4. Run a simulation tick and read its saved event
 curl -X POST http://localhost:8080/api/v1/simulation/tick
+curl http://localhost:8080/api/v1/simulation/events
 
-# 5. Inject an incident
+# 5. Record a breakdown scenario without changing operational fleet rows
 curl -X POST http://localhost:8080/api/v1/simulation/incident \
   -H "Content-Type: application/json" \
   -d '{"incident_type": "vehicle_breakdown", "severity": "high"}'
 
-# 6. View updated KPIs
-curl http://localhost:8080/api/v1/kpis
+# 6. Clear the scenario state and events
+curl -X POST http://localhost:8080/api/v1/simulation/reset
 ```

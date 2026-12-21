@@ -3,14 +3,10 @@ mod models;
 mod routes;
 mod simulation;
 
-use axum::{
-    routing::{get, post},
-    Router,
-};
 use std::net::SocketAddr;
 use std::str::FromStr;
 use std::sync::Arc;
-use tokio::sync::{Mutex, RwLock};
+use tokio::sync::RwLock;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 #[tokio::main]
@@ -42,38 +38,15 @@ async fn main() {
         simulation::seed_simulation(&pool)
             .await
             .expect("failed to seed simulation");
+        simulation::initialize_vehicle_state(&pool)
+            .await
+            .expect("failed to initialize simulated fleet state");
     }
 
-    let sim_engine = Arc::new(Mutex::new(simulation::SimulationEngine::new()));
-
-    let app = Router::new()
-        // Health
-        .route("/health", get(routes::health))
-        // API docs
-        .route("/docs/openapi.json", get(routes::openapi))
-        // KPIs
-        .route("/api/v1/kpis", get(routes::get_kpis))
-        // Fleet
-        .route("/api/v1/fleet", get(routes::get_fleet))
-        .route("/api/v1/fleet/:id", get(routes::get_vehicle))
-        // Orders
-        .route("/api/v1/orders", get(routes::get_orders))
-        .route("/api/v1/orders", post(routes::create_order))
-        .route("/api/v1/orders/:id", get(routes::get_order))
-        // Warehouse / WMS
-        .route("/api/v1/warehouse", get(routes::get_warehouse))
-        .route("/api/v1/warehouse/docks", get(routes::get_docks))
-        // Simulation control
-        .route("/api/v1/simulation/mode", get(routes::get_sim_mode))
-        .route("/api/v1/simulation/mode", post(routes::set_sim_mode))
-        .route("/api/v1/simulation/tick", post(routes::simulation_tick))
-        .route("/api/v1/simulation/incident", post(routes::inject_incident))
-        .route("/api/v1/simulation/reset", post(routes::reset_simulation))
-        // CORS + state
+    let app = routes::routes()
         .layer(tower_http::cors::CorsLayer::permissive())
         .with_state(Arc::new(routes::AppState {
             pool,
-            sim_engine,
             mode: RwLock::new(mode),
         }));
 

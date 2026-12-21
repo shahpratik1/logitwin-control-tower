@@ -1,55 +1,30 @@
-use crate::models::*;
-use chrono::{Duration, Utc};
 use rand::prelude::*;
 use sqlx::Pool;
 use sqlx::Sqlite;
-use std::sync::Arc;
-use tokio::sync::Mutex;
 use uuid::Uuid;
 
-pub struct SimulationEngine {
-    pub tick_counter: Arc<Mutex<u64>>,
+pub async fn initialize_vehicle_state(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        r#"
+        INSERT OR IGNORE INTO simulation_vehicle_state
+            (vehicle_id, status, lat, lng, fuel_level, last_updated)
+        SELECT id, status, lat, lng, fuel_level, COALESCE(last_updated, datetime('now'))
+        FROM vehicles
+        "#,
+    )
+    .execute(pool)
+    .await?;
+    Ok(())
 }
 
-impl SimulationEngine {
-    pub fn new() -> Self {
-        Self {
-            tick_counter: Arc::new(Mutex::new(0)),
-        }
+pub fn next_vehicle_status(status: &str) -> Option<&'static str> {
+    match status {
+        "idle" => Some("en_route"),
+        "en_route" => Some("loading"),
+        "loading" => Some("unloading"),
+        "unloading" => Some("idle"),
+        _ => None,
     }
-
-    pub async fn tick(&self) -> u64 {
-        let mut counter = self.tick_counter.lock().await;
-        *counter += 1;
-        *counter
-    }
-}
-
-impl Default for SimulationEngine {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-pub async fn generate_tick_events() -> Vec<String> {
-    let mut rng = StdRng::from_entropy();
-    let mut events = Vec::new();
-
-    let event_types = [
-        "VehicleEnRoute",
-        "OrderPickedUp",
-        "OrderDelivered",
-        "DelayAlert",
-        "DockAvailable",
-        "FuelLow",
-    ];
-
-    for _ in 0..rng.gen_range(1..5) {
-        let event = event_types.choose(&mut rng).unwrap().to_string();
-        events.push(event);
-    }
-
-    events
 }
 
 pub async fn seed_simulation(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
@@ -224,4 +199,67 @@ pub async fn seed_simulation(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
 
     tracing::info!("Simulation seed data inserted");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{initialize_vehicle_state, next_vehicle_status};
+    use crate::db;
+    use sqlx::sqlite::SqlitePoolOptions;
+
+    #[test]
+    fn cycles_vehicle_statuses_in_operational_order() {
+        assert_eq!(next_vehicle_status("idle"), Some("en_route"));
+        assert_eq!(next_vehicle_status("en_route"), Some("loading"));
+        assert_eq!(next_vehicle_status("loading"), Some("unloading"));
+        assert_eq!(next_vehicle_status("unloading"), Some("idle"));
+        assert_eq!(next_vehicle_status("maintenance"), None);
+    }
+
+    #[tokio::test]
+    async fn simulation_state_changes_do_not_mutate_operational_fleet() {
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("in-memory database should open");
+        db::run_migrations(&pool)
+            .await
+            .expect("schema migrations should succeed");
+        sqlx::query(
+            r#"
+            INSERT INTO vehicles
+                (id, license_plate, vehicle_type, status, lat, lng, fuel_level, last_updated)
+            VALUES ('vehicle-test', 'TEST-001', 'Box Truck', 'idle', 48.5, 9.5, 80, 'baseline')
+            "#,
+        )
+        .execute(&pool)
+        .await
+        .expect("test vehicle should be inserted");
+
+        initialize_vehicle_state(&pool)
+            .await
+            .expect("simulation state should be initialized");
+        sqlx::query(
+            "UPDATE simulation_vehicle_state SET status = 'en_route', lat = 48.6 WHERE vehicle_id = 'vehicle-test'",
+        )
+        .execute(&pool)
+        .await
+        .expect("simulation state should be mutable");
+
+        let operational_status: String =
+            sqlx::query_scalar("SELECT status FROM vehicles WHERE id = 'vehicle-test'")
+                .fetch_one(&pool)
+                .await
+                .expect("operational vehicle should remain available");
+        let simulated_status: String = sqlx::query_scalar(
+            "SELECT status FROM simulation_vehicle_state WHERE vehicle_id = 'vehicle-test'",
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("simulated vehicle should be available");
+
+        assert_eq!(operational_status, "idle");
+        assert_eq!(simulated_status, "en_route");
+    }
 }

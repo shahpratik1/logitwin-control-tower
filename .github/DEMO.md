@@ -1,49 +1,27 @@
-# Demo Recording Guide
+# Short Demo Walkthrough
 
-A 2-minute Loom video makes your pitch 10x more compelling. Here's what to record.
+Use the local simulation database so the walkthrough does not depend on, or modify, live operations data.
 
----
+## 45–60 second sequence
 
-## What to Show (2 minutes)
+| Time | Page | Show |
+|---|---|---|
+| 0:00–0:10 | `/fleet` | OpenStreetMap tiles, vehicle markers/popups, and the corresponding fleet rows. Mention that the map requires internet and includes OSM attribution. |
+| 0:10–0:20 | `/warehouse` or `/orders` | Show the operational records loaded from the persistent demo database. |
+| 0:20–0:32 | `/simulation` | Confirm simulation mode, run one tick, and show the persisted event. |
+| 0:32–0:42 | `/simulation` | Inject a vehicle breakdown. Explain that this changes only the simulation shadow state, not the operational vehicle row. |
+| 0:42–0:52 | `/innovation` | Show the site-linked robotics and additive-manufacturing assessment queue and its screening/approval workflow. Do not imply equipment is connected or controlled. |
+| 0:52–1:00 | `/simulation` | Reset the scenario and show that the simulation overlay and event history are cleared. |
 
-| Time | Scene | Action |
-|------|-------|--------|
-| 0:00-0:15 | Dashboard | Open `http://localhost:3000`. Show KPI cards with "Real Mode" badge. |
-| 0:15-0:30 | Fleet page | Click "Fleet" in nav. Show vehicle table with statuses, positions, fuel. |
-| 0:30-0:45 | Orders page | Click "Orders". Show order table with customer, route, priority. |
-| 0:45-1:00 | Warehouse page | Click "Warehouse". Show capacity bars and dock door statuses. |
-| 1:00-1:30 | **Digital Twin toggle** | Click the toggle in the top-right. Switch to "Digital Twin" mode. Explain: synthetic data, no live data needed. |
-| 1:30-1:45 | Simulation tick | Click "⚡ Tick Simulation". Show new events generated (VehicleEnRoute, OrderPickedUp, etc.). |
-| 1:45-2:00 | Incident injection | Click "🚦 Traffic Delay" or "🔧 Vehicle Breakdown". Show the incident being logged. |
+## Voice-over
 
----
+> “LogiTwin is a logistics operations prototype built with Next.js, Rust, and SQLite. Fleet positions are plotted on an OpenStreetMap-backed view. The simulation advances a separate fleet shadow state and persists scenario events, so the demo can explore a breakdown without modifying operational vehicle records. The Innovation workbench turns robotics and additive-manufacturing ideas into site-linked assessments with a review status. These are planning workflows, not equipment integrations. The same API also serves warehouse, dock, and order data.”
 
-## Tools
+## Before recording
 
-- **Loom** (free): https://www.loom.com — record screen + camera
-- **QuickTime** (Mac): File → New Screen Recording
-- **OBS** (free, cross-platform): https://obsproject.com
+1. Follow [`../QUICKSTART.md`](../QUICKSTART.md) and start in simulation mode.
+2. Use demo data only; avoid showing private records, credentials, or environment configuration.
+3. If you have advanced the simulation, click **Reset scenario** before the demo.
+4. The fleet map needs network access to load public OpenStreetMap tiles.
 
----
-
-## What to Say (Script)
-
-> "Hi, this is LogiTwin Control Tower — a full-stack logistics control tower I built as a pitch for the logistics digitalization role.
->
-> The frontend is Next.js with Tailwind, the backend is Rust with Axum, and the data lives in SQLite.
->
-> The key feature is the Digital Twin toggle — I can switch between live API data and a Rust-powered simulation with one click. This means I can demo the system without needing access to real shipment data.
->
-> I can run simulation ticks to generate realistic logistics events, inject incidents like traffic delays or vehicle breakdowns, and watch the control tower respond.
->
-> Everything is containerized with Docker, tested with GitHub Actions, and the repo is public on GitHub.
->
-> Thank you."
-
----
-
-## Where to Share
-
-- Include the Loom link in your README
-- Send it to the recruiter with your application
-- Pin it in your GitHub repo description
+The GitHub-hosted [pitch slideshow](../pitch-deck.md) is the text version of this walkthrough.

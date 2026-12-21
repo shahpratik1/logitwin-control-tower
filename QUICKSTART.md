@@ -1,25 +1,15 @@
-# LogiTwin Control Tower - Quick Start Guide
+# LogiTwin Control Tower — Quick Start
 
-## ✅ What's Working
-
-The Rust backend API has been fixed and is now compiling and running successfully!
-
-### Recent Fixes
-- ✅ Fixed brace matching issues in models.rs and simulation.rs
-- ✅ Added missing imports (uuid, utoipa)
-- ✅ Added sqlx features (uuid, chrono) for SQLite support
-- ✅ Made route handler functions public
-- ✅ Fixed simulation.rs syntax errors
-- ✅ Backend compiles and runs with SQLite database
+This guide starts the local demo stack. It uses a persistent SQLite database and synthetic operational data; it does not connect to a live logistics platform.
 
 ## 🚀 Running the Backend API
 
-For a working local workspace with sample fleet, orders, warehouses and docks, start the API in **simulation mode**. A new empty database is seeded once; subsequent restarts keep the existing records.
+For a workspace with sample fleet, orders, warehouses, and docks, start the API in **simulation mode**. Demo records are inserted only when the operational tables are empty; subsequent starts preserve records.
 
 ```bash
 cd apps/api
 
-DATABASE_URL=logitwin-demo.db MODE=simulation cargo run --release
+DATABASE_URL=sqlite://logitwin-demo.db MODE=simulation cargo run
 ```
 
 The API will start on `http://localhost:8080`. Then start the frontend in another terminal:
@@ -32,18 +22,20 @@ npm run dev
 
 Open `http://localhost:3000`. If you open the web app from another device on your network, the browser connects to port 8080 on the same host by default. Set `NEXT_PUBLIC_API_URL` before starting Next.js to use a different API host.
 
-### Real integrations
+### Real mode (local data only)
 
-`MODE=real` does not generate sample records. The API currently provides SQLite-backed fleet, orders and warehouse endpoints; connect or import your operational data into that database before using real mode. Switching to simulation mode seeds the sample dataset only when the operational tables are empty, and does not overwrite existing records.
+`MODE=real` does not generate sample records or connect to an external system. It reads the configured SQLite operational tables. Import data yourself before using real mode. Switching to simulation mode seeds sample operational data only when those tables are empty and does not overwrite existing records. Simulation ticks and breakdowns use a separate vehicle-state overlay; reset clears that overlay and its event history.
 
 ```bash
 cd apps/api
-DATABASE_URL=logitwin.db MODE=real cargo run --release
+DATABASE_URL=sqlite://logitwin.db MODE=real cargo run
 ```
 
 The demo database is separate from `logitwin.db`, so generated demo records do not mix with local real-mode data. It persists across restarts and is seeded once.
 
-For a containerized demo, `docker compose up --build` starts the API with a persistent SQLite volume and simulation data.
+For a containerized demo, `docker compose up --build` starts the API with a persistent SQLite volume in simulation mode. The frontend is started separately with `cd apps/web && npm run dev`.
+
+The fleet map uses public OpenStreetMap tiles and needs internet access. OSM attribution is displayed on the map; production deployments must follow the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/).
 
 ## 📡 Testing the API
 
@@ -83,8 +75,20 @@ curl -X POST http://localhost:8080/api/v1/simulation/tick
 # Inject incident
 curl -X POST http://localhost:8080/api/v1/simulation/incident \
   -H "Content-Type: application/json" \
-  -d '{"incident_type": "delay", "severity": "high"}'
+  -d '{"incident_type": "vehicle_breakdown", "severity": "high"}'
+
+# Read persisted scenario events
+curl http://localhost:8080/api/v1/simulation/events
+
+# Reset simulated state and event history (simulation mode only)
+curl -X POST http://localhost:8080/api/v1/simulation/reset
 ```
+
+Available incident types: `traffic_delay`, `vehicle_breakdown`, `weather_disruption`, and `port_congestion`; severity must be `low`, `medium`, or `high`. Simulation-only write endpoints return `409 Conflict` in real mode.
+
+### Innovation assessments
+
+The Innovation workbench reads warehouse site metrics and persisted assessments from the API. Create a robotics or additive-manufacturing proposal linked to a warehouse, then set its status to `screening`, `approved`, or `declined`. These are planning assessments, not live equipment controls.
 
 ## 🔧 Frontend Setup
 
@@ -121,44 +125,28 @@ logitwin-control-tower/
 ## 🐛 Troubleshooting
 
 ### Database Error: "unable to open database file"
-**Solution:** Ensure the directory in `DATABASE_URL` exists and is writable by the API process. The default local `logitwin.db` is relative to `apps/api`.
+**Solution:** Ensure the directory in `DATABASE_URL` exists and is writable by the API process. Relative SQLite paths are resolved from the API process working directory.
 
 ### Fleet, orders or warehouse views are empty
 Confirm the API health check at `http://localhost:8080/health`. A fresh database in real mode has no sample records. For a demo, restart the API with `MODE=simulation`; it seeds the sample data once if the operational tables are empty. The frontend displays API connection errors separately from a successful empty-data response.
 
 ### Port 8080 already in use
-**Solution:** Kill the process or change the port:
+**Solution:** Identify the process first, then stop only that PID if it is safe to do so:
 ```bash
-# Find process using port 8080
 lsof -i :8080
-
-# Kill it
-kill -9 <PID>
+kill <PID>
 ```
 
-### Need to reset database
-**Solution:** Delete and recreate:
-```bash
-cd apps/api
-rm logitwin.db
-touch logitwin.db
-```
+### Need to reset the demo database
+Stop the API first. Back up `apps/api/logitwin-demo.db` before removing it; the next simulation-mode start will recreate and seed the demo database. Do not remove `logitwin.db` unless you intend to delete your separate local real-mode data.
 
 ## 📚 API Documentation
 
-When the server is running, visit:
-- OpenAPI spec: `http://localhost:8080/docs/openapi.json`
+When the server is running, visit `http://localhost:8080/docs/openapi.json` for the OpenAPI specification. The complete request examples are in [`docs/api-examples.md`](docs/api-examples.md).
 
 ## 🎯 Next Steps
 
-1. **Test the API endpoints** using the curl commands above
-2. **Set up the frontend** to connect to the backend
-3. **Explore the digital twin features** in simulation mode
-4. **Customize the data models** for your specific use case
-
----
-
-**Backend Status:** ✅ Compiling and Running  
-**Database:** ✅ SQLite (auto-created)  
-**API Port:** 8080  
-**Frontend Port:** 3000
+1. Visit `/fleet` and inspect the map and vehicle table.
+2. Visit `/simulation`, advance a tick, inspect the persisted event, then reset.
+3. Visit `/innovation`, submit a site-linked proposal and update its screening status.
+4. Review the API reference and slideshow linked from [`README.md`](README.md).

@@ -1,9 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { Truck, RefreshCw } from "lucide-react";
 import { fetchJson } from "@/lib/api";
 import { SectionHeader } from "@/components/layout/section-header";
+
+const FleetMap = dynamic(
+  () => import("@/components/maps/fleet-map").then((module) => module.FleetMap),
+  {
+    ssr: false,
+    loading: () => (
+      <div role="status" className="h-[360px] animate-pulse bg-[#edf0eb] sm:h-[440px]">
+        <span className="sr-only">Loading OpenStreetMap…</span>
+      </div>
+    ),
+  },
+);
 
 interface Vehicle {
   id: string;
@@ -22,19 +35,26 @@ export default function FleetPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadVehicles = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const loadVehicles = useCallback(async (showLoading = false) => {
+    if (showLoading || vehicles.length === 0) setLoading(true);
     try {
       setVehicles(await fetchJson<Vehicle[]>("/api/v1/fleet"));
+      setError(null);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Fleet data could not be loaded.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [vehicles.length]);
 
   useEffect(() => { void loadVehicles(); }, [loadVehicles]);
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      void loadVehicles();
+    }, 10000);
+    return () => window.clearInterval(interval);
+  }, [loadVehicles]);
 
   const statusConfig: Record<string, { color: string; bg: string }> = {
     en_route: { color: "text-[#3f624a]", bg: "bg-[#edf3ee]" },
@@ -63,7 +83,7 @@ export default function FleetPage() {
         title="Fleet management"
         description="Monitor vehicle status, location and readiness across the network."
         action={
-          <button onClick={() => void loadVehicles()} disabled={loading} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#dfe4dd] bg-white px-3 text-sm font-medium text-[#43554a] hover:bg-[#f8faf7] disabled:cursor-wait disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c96f4a]">
+          <button onClick={() => void loadVehicles(true)} disabled={loading} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#dfe4dd] bg-white px-3 text-sm font-medium text-[#43554a] hover:bg-[#f8faf7] disabled:cursor-wait disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c96f4a]">
             <RefreshCw aria-hidden="true" className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Refresh
           </button>
         }
@@ -74,6 +94,19 @@ export default function FleetPage() {
           <span>Fleet data is unavailable: {error}</span>
           <button onClick={() => void loadVehicles()} className="min-h-9 rounded-lg px-3 font-medium hover:bg-[#f9e8e0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c96f4a]">Try again</button>
         </div>
+      )}
+
+      {vehicles.length > 0 && (
+        <section aria-labelledby="fleet-map-title" className="mb-5 overflow-hidden rounded-xl border border-[#e5e8e2] bg-white shadow-[0_1px_3px_rgba(27,39,32,0.04)]">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#edf0eb] px-5 py-4">
+            <div>
+              <h2 id="fleet-map-title" className="text-sm font-semibold text-[#2c3d33]">Fleet positions</h2>
+              <p className="mt-0.5 text-xs text-[#626e66]">Vehicle coordinates from the operations API · refreshes every 10 seconds</p>
+            </div>
+            <span className="rounded-full bg-[#edf3ee] px-2.5 py-1 text-xs font-medium text-[#436750]">{vehicles.length} vehicles mapped</span>
+          </div>
+          <FleetMap vehicles={vehicles} />
+        </section>
       )}
 
       {loading && vehicles.length === 0 ? (

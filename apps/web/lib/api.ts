@@ -30,3 +30,10 @@ export async function postJson<T>(path: string, body: unknown): Promise<T> {
     body: JSON.stringify(body),
   });
 }
+
+export async function patchJson<T>(path: string, body: unknown): Promise<T> {
+  return fetchJson<T>(path, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  });
+}

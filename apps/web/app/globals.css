@@ -82,6 +82,27 @@
   }
 }
 
+.fleet-map {
+  height: 360px;
+  width: 100%;
+  background: #e8eee8;
+}
+
+.fleet-vehicle-marker {
+  background: transparent;
+  border: 0;
+}
+
+.fleet-vehicle-marker span {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border: 3px solid #fff;
+  border-radius: 9999px;
+  background: var(--fleet-marker-color);
+  box-shadow: 0 1px 5px rgb(26 39 31 / 40%);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -90,5 +111,11 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+@media (min-width: 640px) {
+  .fleet-map {
+    height: 440px;
   }
 }

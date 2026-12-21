@@ -217,6 +217,29 @@ pub struct Warehouse {
     pub status: String,
 }
 
+#[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+pub struct InnovationSite {
+    pub id: String,
+    pub name: String,
+    pub location: String,
+    pub capacity: i32,
+    pub current_utilization: i32,
+    pub utilization_percent: i32,
+    pub available_docks: i64,
+}
+
+#[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+pub struct InnovationAssessment {
+    pub id: String,
+    pub initiative: String,
+    pub warehouse_id: String,
+    pub warehouse_name: Option<String>,
+    pub details: String,
+    pub status: String,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Type, ToSchema)]
 #[sqlx(rename_all = "lowercase")]
 pub enum WarehouseStatus {
@@ -311,6 +334,18 @@ pub struct SimulationTick {
     pub events_generated: i32,
     pub mode: SimMode,
     pub timestamp: String,
+}
+
+#[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+pub struct SimulationEvent {
+    pub id: String,
+    pub tick_id: Option<i64>,
+    pub event_type: String,
+    pub message: String,
+    pub entity_type: Option<String>,
+    pub entity_id: Option<String>,
+    pub details: Option<String>,
+    pub created_at: String,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]

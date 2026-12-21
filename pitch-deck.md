@@ -1,122 +1,70 @@
-# LogiTwin Control Tower — Pitch Deck
+# LogiTwin Control Tower
 
-**Position:** Logistics Digitalization / Operations / WMS Role  
-**Company:** Logistics Group (Private)  
-**Candidate:** Pratik Shah  
-**Demo:** https://logitwin-control-tower.vercel.app  
-**Repo:** https://github.com/pratikshah/logitwin-control-tower  
+### A logistics digitalization prototype
 
----
+Fleet visibility · Warehouse operations · Scenario validation · Innovation portfolio
 
-## Slide 1: The Problem
-
-A European logistics network spanning 45+ locations with 3,500+ employees. Operations teams need:
-
-- Real-time visibility into fleet, orders, and warehouse capacity
-- A way to test routing and incident response without risking live shipments
-- A system that scales from manual tracking to automated control tower
+**Pratik Shah** · [GitHub repository](https://github.com/shahpratik1/logitwin-control-tower)
 
 ---
 
-## Slide 2: The Solution — LogiTwin Control Tower
+## 1 · One operational picture
 
-A full-stack logistics control tower with:
+LogiTwin brings core logistics views into one workspace:
 
-| Module | What it does |
-|--------|--------------|
-| **Fleet Management** | Live vehicle tracking, ETAs, fuel levels, driver assignment |
-| **Order Control** | Inbound/outbound orders, priority routing, status tracking |
-| **Warehouse Ops** | Dock door allocation, capacity utilization, congestion alerts |
-| **Digital Twin** | Toggle between real API data and simulated logistics |
-| **Incident Injection** | Test disruptions (traffic, breakdowns, weather, port congestion) |
+- Fleet positions and statuses on an OpenStreetMap-backed map
+- Order and warehouse records, including dock availability and utilization
+- Shared API and persistent SQLite data for the local demo
+
+The map uses public OpenStreetMap tiles and attribution. Live telematics and external WMS/ERP connections are not implemented.
 
 ---
 
-## Slide 3: Digital Twin — The Differentiator
+## 2 · Test a disruption without changing source records
 
-```
-┌─────────────────────────────────────────┐
-│  REAL MODE      ◀───▶   SIMULATION MODE │
-│  Live API data   │   Synthetic logistics │
-│  Production      │   Test & demo         │
-└─────────────────────────────────────────┘
-```
+The Digital Twin page advances a separate simulation overlay:
 
-- Switch modes with one toggle — no code changes
-- Simulation tick generates realistic events (vehicle moves, order pickups, delays)
-- Inject incidents to validate alerting and rerouting logic
-- Perfect for demos, stakeholder reviews, and stress testing
+1. A tick updates one simulated vehicle’s position, status, and fuel.
+2. Scenario events are persisted and shown in event history.
+3. A breakdown marks a simulated vehicle for maintenance; other supported incident types are recorded.
+4. Reset clears the overlay and event log, returning fleet reads to operational records.
+
+This makes the scenario repeatable and keeps the demo isolated from its source fleet rows.
 
 ---
 
-## Slide 4: Tech Stack
+## 3 · Put innovation ideas into a review workflow
 
-```
-Frontend:  Next.js 14 + React + Tailwind + Recharts + Leaflet
-Backend:   Rust + Axum (memory-safe, high-performance)
-Database:  PostgreSQL (Neon serverless)
-Cache:     Redis (Upstash)
-Realtime:  WebSocket for live KPI updates
-CI/CD:     GitHub Actions → Vercel (frontend) + Railway (backend)
-```
+The Innovation workbench turns **robotics** and **additive-manufacturing / 3D-printing** proposals into assessments linked to warehouse sites.
 
-**Why Rust?** Systems-level engineering, zero-cost abstractions, fearless concurrency — ideal for a simulation engine that must run deterministically and fast.
+- Use site utilization and dock metrics as planning context.
+- Persist a short proposal in the backend.
+- Track the review as **screening**, **approved**, or **declined**.
+
+This is an assessment workflow—not robot orchestration, printer control, or a claim that a business case has been approved.
 
 ---
 
-## Slide 5: Architecture
+## 4 · Full-stack foundation
 
-```
-Vercel (frontend)  ──REST/WS──>  Railway (Rust API)  ──┬──> PostgreSQL
-                                                       └──> Redis
-```
+| Layer | Implementation |
+|---|---|
+| Web | Next.js 14, React, Tailwind CSS |
+| Maps | React Leaflet and OpenStreetMap tiles |
+| API | Rust, Axum, SQLx |
+| Persistence | SQLite migrations and a separate simulation-state table |
+| Validation | Rust tests, frontend type-check/build, GitHub Actions |
 
-- Frontend deployed on Vercel (free tier)
-- Backend deployed on Railway (free trial)
-- GitHub Actions runs tests, clippy, lint, build on every PR
-- Auto-deploy on merge to `main`
-
----
-
-## Slide 6: API Design
-
-RESTful endpoints with OpenAPI/Swagger documentation:
-
-```
-GET    /api/v1/kpis           → Dashboard metrics
-GET    /api/v1/fleet          → Vehicle list
-POST   /api/v1/orders         → Create order
-POST   /api/v1/simulation/tick → Advance digital twin
-POST   /api/v1/simulation/incident → Inject disruption
-GET    /ws                    → Live WebSocket updates
-```
-
-Full OpenAPI spec at `/docs/openapi.json`.
+The demo has no external service dependency for its operational records. OpenStreetMap tile loading does require internet access.
 
 ---
 
-## Slide 7: What This Proves
+## 5 · Demo and next integration boundary
 
-- ✅ Full-stack development (frontend + backend + database)
-- ✅ Systems programming (Rust backend)
-- ✅ Domain knowledge (logistics, WMS, control tower)
-- ✅ Simulation & testing (digital twin, incident injection)
-- ✅ DevOps (CI/CD, containerization, cloud deployment)
-- ✅ API design (REST, OpenAPI, WebSocket)
-- ✅ Production mindset (health checks, error handling, migrations)
+**Try it:** [`QUICKSTART.md`](QUICKSTART.md) · **API examples:** [`docs/api-examples.md`](docs/api-examples.md) · **Walkthrough:** [`.github/DEMO.md`](.github/DEMO.md)
+
+The next production step is to connect governed WMS/ERP and telematics interfaces, then validate data ownership, security, and operational safety before exposing workflows to real sites. Robotics and additive manufacturing would require separate equipment integrations and approval controls.
 
 ---
 
-## Slide 8: Next Steps
-
-1. Connect to existing WMS/ERP via API adapters
-2. Add role-based access control (dispatcher, manager, admin)
-3. Add predictive ETA using historical data
-4. Add mobile driver app (React Native)
-5. Add carbon emissions tracking per shipment
-
----
-
-**Live demo:** https://logitwin-control-tower.vercel.app  
-**GitHub:** https://github.com/pratikshah/logitwin-control-tower  
-**API docs:** https://logitwin-api.up.railway.app/docs/openapi.json
+**Source:** [shahpratik1/logitwin-control-tower](https://github.com/shahpratik1/logitwin-control-tower)

@@ -66,4 +66,17 @@
   .text-balance {
     text-wrap: balance;
   }
+  .bg-gradient-mesh {
+    background: radial-gradient(circle at 25% 25%, #dbeafe 0%, transparent 50%),
+                radial-gradient(circle at 75% 75%, #e0e7ff 0%, transparent 50%),
+                radial-gradient(circle at 50% 0%, #fce7f3 0%, transparent 50%);
+  }
+  .glass-panel {
+    background: rgba(255, 255, 255, 0.7);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+  }
+  .chart-gradient {
+    fill: url(#chartGradient);
+  }
 }

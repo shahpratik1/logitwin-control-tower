@@ -88,12 +88,12 @@ pub async fn get_kpis(State(state): State<AppStateRef>) -> Json<serde_json::Valu
         .await
         .unwrap_or(0);
     let order_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM orders WHERE status = $1")
-        .bind(OrderStatus::Pending.to_string())
+        .bind("pending")
         .fetch_one(&state.pool)
         .await
         .unwrap_or(0);
     let delayed_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM orders WHERE status = $1")
-        .bind(OrderStatus::Delayed.to_string())
+        .bind("delayed")
         .fetch_one(&state.pool)
         .await
         .unwrap_or(0);
@@ -111,16 +111,19 @@ pub async fn get_kpis(State(state): State<AppStateRef>) -> Json<serde_json::Valu
     Json(serde_json::to_value(&kpis).unwrap())
 }
 
-pub async fn get_fleet(State(state): State<AppStateRef>) -> Json<serde_json::Value> {
-    let vehicles: Vec<Vehicle> = sqlx::query_as("SELECT * FROM vehicles ORDER BY last_updated DESC")
+pub async fn get_fleet(State(state): State<AppStateRef>) -> Result<Json<serde_json::Value>, StatusCode> {
+    let vehicles: Vec<Vehicle> = sqlx::query_as("SELECT * FROM vehicles")
         .fetch_all(&state.pool)
         .await
-        .unwrap_or_default();
+        .map_err(|e| {
+            tracing::error!("Fleet query error: {:?}", e);
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
 
-    Json(serde_json::to_value(&vehicles).unwrap())
+    Ok(Json(serde_json::to_value(&vehicles).unwrap()))
 }
 
-pub async fn get_vehicle(Path(id): Path<Uuid>, State(state): State<AppStateRef>) -> Result<Json<Vehicle>, StatusCode> {
+pub async fn get_vehicle(Path(id): Path<String>, State(state): State<AppStateRef>) -> Result<Json<Vehicle>, StatusCode> {
     let vehicle: Option<Vehicle> = sqlx::query_as("SELECT * FROM vehicles WHERE id = $1")
         .bind(id)
         .fetch_optional(&state.pool)
@@ -133,13 +136,16 @@ pub async fn get_vehicle(Path(id): Path<Uuid>, State(state): State<AppStateRef>)
     }
 }
 
-pub async fn get_orders(State(state): State<AppStateRef>) -> Json<serde_json::Value> {
-    let orders: Vec<Order> = sqlx::query_as("SELECT * FROM orders ORDER BY scheduled_pickup DESC LIMIT 100")
+pub async fn get_orders(State(state): State<AppStateRef>) -> Result<Json<serde_json::Value>, StatusCode> {
+    let orders: Vec<Order> = sqlx::query_as("SELECT * FROM orders LIMIT 100")
         .fetch_all(&state.pool)
         .await
-        .unwrap_or_default();
+        .map_err(|e| {
+            tracing::error!("Orders query error: {:?}", e);
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
 
-    Json(serde_json::to_value(&orders).unwrap())
+    Ok(Json(serde_json::to_value(&orders).unwrap()))
 }
 
 #[derive(Deserialize)]
@@ -157,23 +163,8 @@ pub async fn create_order(
     State(state): State<AppStateRef>,
     Json(payload): Json<CreateOrderBody>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
-    let id = Uuid::new_v4();
+    let id = Uuid::new_v4().to_string();
     let order_number = format!("ORD-{:04}", rand::random::<u32>() % 10000);
-
-    let scheduled_pickup = chrono::DateTime::parse_from_rfc3339(&payload.scheduled_pickup)
-        .map_err(|_| StatusCode::BAD_REQUEST)?
-        .with_timezone(&chrono::Utc);
-    let scheduled_delivery = chrono::DateTime::parse_from_rfc3339(&payload.scheduled_delivery)
-        .map_err(|_| StatusCode::BAD_REQUEST)?
-        .with_timezone(&chrono::Utc);
-
-    let priority = match payload.priority.as_str() {
-        "low" => Priority::Low,
-        "normal" => Priority::Normal,
-        "high" => Priority::High,
-        "express" => Priority::Express,
-        _ => Priority::Normal,
-    };
 
     sqlx::query(
         r#"
@@ -181,19 +172,19 @@ pub async fn create_order(
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
         "#,
     )
-    .bind(id)
     .bind(order_number.clone())
     .bind(payload.customer)
     .bind(payload.origin)
     .bind(payload.destination)
-    .bind(OrderStatus::Pending.to_string())
-    .bind(scheduled_pickup)
-    .bind(scheduled_delivery)
-    .bind::<Option<chrono::DateTime<chrono::Utc>>>(None)
-    .bind::<Option<chrono::DateTime<chrono::Utc>>>(None)
-    .bind::<Option<Uuid>>(None)
+    .bind("pending")
+    .bind(payload.scheduled_pickup.clone())
+    .bind(payload.scheduled_delivery.clone())
+    .bind::<Option<String>>(None)
+    .bind::<Option<String>>(None)
+    .bind::<Option<String>>(None)
+    .bind(id.clone())
     .bind(payload.weight_kg)
-    .bind(priority.to_string())
+    .bind(payload.priority.clone())
     .execute(&state.pool)
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
@@ -206,7 +197,7 @@ pub async fn create_order(
     })))
 }
 
-pub async fn get_order(Path(id): Path<Uuid>, State(state): State<AppStateRef>) -> Result<Json<Order>, StatusCode> {
+pub async fn get_order(Path(id): Path<String>, State(state): State<AppStateRef>) -> Result<Json<Order>, StatusCode> {
     let order: Option<Order> = sqlx::query_as("SELECT * FROM orders WHERE id = $1")
         .bind(id)
         .fetch_optional(&state.pool)
@@ -268,7 +259,7 @@ pub async fn simulation_tick(State(state): State<AppStateRef>) -> Json<serde_jso
         "events_generated": events.len() as i32,
         "events": events,
         "mode": std::env::var("MODE").unwrap_or_else(|_| "real".to_string()),
-        "timestamp": chrono::Utc::now(),
+        "timestamp": chrono::Utc::now().to_rfc3339(),
     }))
 }
 
@@ -282,12 +273,12 @@ pub struct InjectIncidentBody {
 pub async fn inject_incident(State(_state): State<AppStateRef>, Json(payload): Json<InjectIncidentBody>) -> Json<serde_json::Value> {
     tracing::info!("Incident injected: {:?}", payload);
     Json(serde_json::json!({
-        "incident_id": Uuid::new_v4(),
+        "incident_id": Uuid::new_v4().to_string(),
         "incident_type": payload.incident_type,
         "target_id": payload.target_id,
         "severity": payload.severity,
         "status": "active",
-        "timestamp": chrono::Utc::now(),
+        "timestamp": chrono::Utc::now().to_rfc3339(),
     }))
 }
 
@@ -296,6 +287,6 @@ pub async fn reset_simulation(State(state): State<AppStateRef>) -> Json<serde_js
     Json(serde_json::json!({
         "status": "reset",
         "message": "Simulation state reset",
-        "timestamp": chrono::Utc::now(),
+        "timestamp": chrono::Utc::now().to_rfc3339(),
     }))
 }

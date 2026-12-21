@@ -1,5 +1,5 @@
 use crate::models::*;
-use chrono::{DateTime, Utc};
+use chrono::{Duration, Utc};
 use rand::prelude::*;
 use sqlx::Pool;
 use sqlx::Sqlite;
@@ -64,13 +64,9 @@ pub async fn seed_simulation(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
     ];
 
     for (name, location, capacity) in warehouses {
-        let id = Uuid::new_v4();
+        let id = Uuid::new_v4().to_string();
         let utilization: i32 = rng.gen_range(40..90);
-        let status = if utilization > 80 {
-            WarehouseStatus::Congested
-        } else {
-            WarehouseStatus::Normal
-        };
+        let status = if utilization > 80 { "congested" } else { "normal" };
 
         sqlx::query(
             r#"
@@ -79,38 +75,33 @@ pub async fn seed_simulation(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
             ON CONFLICT DO NOTHING
             "#,
         )
-        .bind(id)
+        .bind(id.clone())
         .bind(name)
         .bind(location)
         .bind(capacity)
         .bind(utilization)
-        .bind(status.to_string())
+        .bind(status)
         .execute(pool)
         .await?;
     }
 
     // Seed vehicles
     let vehicle_types = ["Semi-Trailer", "Box Truck", "Refrigerated Truck", "Flatbed"];
-    let statuses = [
-        VehicleStatus::Idle,
-        VehicleStatus::EnRoute,
-        VehicleStatus::Loading,
-        VehicleStatus::Unloading,
-    ];
+    let statuses = ["idle", "en_route", "loading", "unloading"];
 
-    let warehouse_ids: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM warehouses")
+    let warehouse_ids: Vec<String> = sqlx::query_scalar("SELECT id FROM warehouses")
         .fetch_all(pool)
         .await?;
 
     for i in 0..20 {
-        let id = Uuid::new_v4();
+        let id = Uuid::new_v4().to_string();
         let plate = format!("{}-{}", "SL", rng.gen_range(1000..9999));
         let vtype = vehicle_types.choose(&mut rng).unwrap().to_string();
-        let status = statuses.choose(&mut rng).unwrap().clone();
+        let status = *statuses.choose(&mut rng).unwrap();
         let lat = 48.0 + rng.gen_range(0.0..5.0);
         let lng = 8.0 + rng.gen_range(0.0..10.0);
         let fuel = rng.gen_range(30.0..100.0);
-        let wh_id = warehouse_ids.choose(&mut rng).copied();
+        let wh_id = warehouse_ids.choose(&mut rng).cloned();
 
         sqlx::query(
             r#"
@@ -119,17 +110,17 @@ pub async fn seed_simulation(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
             ON CONFLICT DO NOTHING
             "#,
         )
-        .bind(id)
+        .bind(id.clone())
         .bind(plate)
         .bind(vtype)
-        .bind(status.to_string())
+        .bind(status)
         .bind(lat)
         .bind(lng)
-        .bind::<Option<DateTime<Utc>>>(None)
-        .bind::<Option<Uuid>>(None)
+        .bind::<Option<String>>(None)
+        .bind::<Option<String>>(None)
         .bind::<Option<String>>(None)
         .bind(fuel)
-        .bind(Utc::now())
+        .bind(chrono::Utc::now().to_rfc3339())
         .execute(pool)
         .await?;
     }
@@ -139,12 +130,8 @@ pub async fn seed_simulation(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
     // Seed docks
     for wh_id in &warehouse_ids {
         for dock_num in 1..=8 {
-            let id = Uuid::new_v4();
-            let status = if rng.gen_bool(0.3) {
-                DockStatus::Occupied
-            } else {
-                DockStatus::Available
-            };
+            let id = Uuid::new_v4().to_string();
+            let status = if rng.gen_bool(0.3) { "occupied" } else { "available" };
 
             sqlx::query(
                 r#"
@@ -153,11 +140,11 @@ pub async fn seed_simulation(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
                 ON CONFLICT DO NOTHING
                 "#,
             )
-            .bind(id)
-            .bind(wh_id)
+            .bind(id.clone())
+            .bind(wh_id.clone())
             .bind(dock_num)
-            .bind(status.to_string())
-            .bind::<Option<Uuid>>(None)
+            .bind(status)
+            .bind::<Option<String>>(None)
             .execute(pool)
             .await?;
         }
@@ -170,25 +157,20 @@ pub async fn seed_simulation(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
     ];
     let origins = ["Ulm", "Stuttgart", "Munich", "Bremen", "Katowice"];
     let destinations = ["Berlin", "Hamburg", "Frankfurt", "Nuremberg", "Dresden"];
-    let order_statuses = [
-        OrderStatus::Pending,
-        OrderStatus::Assigned,
-        OrderStatus::InTransit,
-        OrderStatus::Delivered,
-    ];
-    let priorities = [Priority::Low, Priority::Normal, Priority::High, Priority::Express];
+    let order_statuses = ["pending", "assigned", "in_transit", "delivered"];
+    let priorities = ["low", "normal", "high", "express"];
 
     for i in 0..50 {
-        let id = Uuid::new_v4();
+        let id = Uuid::new_v4().to_string();
         let order_number = format!("ORD-{:04}", i + 1);
         let customer = customers.choose(&mut rng).unwrap().to_string();
         let origin = origins.choose(&mut rng).unwrap().to_string();
         let dest = destinations.choose(&mut rng).unwrap().to_string();
-        let status = order_statuses.choose(&mut rng).unwrap().clone();
-        let scheduled_pickup = Utc::now() + chrono::Duration::hours(rng.gen_range(0..48));
+        let status = *order_statuses.choose(&mut rng).unwrap();
+        let scheduled_pickup = chrono::Utc::now() + chrono::Duration::hours(rng.gen_range(0..48));
         let scheduled_delivery = scheduled_pickup + chrono::Duration::hours(rng.gen_range(12..72));
         let weight = rng.gen_range(500.0..25000.0);
-        let priority = priorities.choose(&mut rng).unwrap().clone();
+        let priority = *priorities.choose(&mut rng).unwrap();
 
         sqlx::query(
             r#"
@@ -197,19 +179,19 @@ pub async fn seed_simulation(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
             ON CONFLICT DO NOTHING
             "#,
         )
-        .bind(id)
+        .bind(id.clone())
         .bind(order_number)
         .bind(customer)
         .bind(origin)
         .bind(dest)
-        .bind(status.to_string())
-        .bind(scheduled_pickup)
-        .bind(scheduled_delivery)
-        .bind::<Option<DateTime<Utc>>>(None)
-        .bind::<Option<DateTime<Utc>>>(None)
-        .bind::<Option<Uuid>>(None)
+        .bind(status)
+        .bind(scheduled_pickup.to_rfc3339())
+        .bind(scheduled_delivery.to_rfc3339())
+        .bind::<Option<String>>(None)
+        .bind::<Option<String>>(None)
+        .bind::<Option<String>>(None)
         .bind(weight)
-        .bind(priority.to_string())
+        .bind(priority)
         .execute(pool)
         .await?;
     }

@@ -1,7 +1,6 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::Type;
-use uuid::Uuid;
 use utoipa::ToSchema;
 
 /// System-wide mode: "real" uses live API data, "simulation" uses the digital twin
@@ -55,17 +54,17 @@ pub struct Kpis {
 
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow, ToSchema)]
 pub struct Vehicle {
-    pub id: Uuid,
+    pub id: String,
     pub license_plate: String,
     pub vehicle_type: String,
-    pub status: VehicleStatus,
+    pub status: String,
     pub lat: f64,
     pub lng: f64,
-    pub eta: Option<DateTime<Utc>>,
-    pub current_order_id: Option<Uuid>,
+    pub eta: Option<String>,
+    pub current_order_id: Option<String>,
     pub driver_name: Option<String>,
     pub fuel_level: f64,
-    pub last_updated: DateTime<Utc>,
+    pub last_updated: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type, ToSchema)]
@@ -113,19 +112,19 @@ impl FromStr for VehicleStatus {
 
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow, ToSchema)]
 pub struct Order {
-    pub id: Uuid,
+    pub id: String,
     pub order_number: String,
     pub customer: String,
     pub origin: String,
     pub destination: String,
-    pub status: OrderStatus,
-    pub scheduled_pickup: DateTime<Utc>,
-    pub scheduled_delivery: DateTime<Utc>,
-    pub actual_pickup: Option<DateTime<Utc>>,
-    pub actual_delivery: Option<DateTime<Utc>>,
-    pub vehicle_id: Option<Uuid>,
+    pub status: String,
+    pub scheduled_pickup: String,
+    pub scheduled_delivery: String,
+    pub actual_pickup: Option<String>,
+    pub actual_delivery: Option<String>,
+    pub vehicle_id: Option<String>,
     pub weight_kg: f64,
-    pub priority: Priority,
+    pub priority: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type, ToSchema)]
@@ -209,12 +208,12 @@ impl FromStr for Priority {
 
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow, ToSchema)]
 pub struct Warehouse {
-    pub id: Uuid,
+    pub id: String,
     pub name: String,
     pub location: String,
     pub capacity: i32,
     pub current_utilization: i32,
-    pub status: WarehouseStatus,
+    pub status: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type, ToSchema)]
@@ -249,11 +248,11 @@ impl FromStr for WarehouseStatus {
 
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow, ToSchema)]
 pub struct Dock {
-    pub id: Uuid,
-    pub warehouse_id: Uuid,
+    pub id: String,
+    pub warehouse_id: String,
     pub dock_number: i32,
-    pub status: DockStatus,
-    pub current_order_id: Option<Uuid>,
+    pub status: String,
+    pub current_order_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type, ToSchema)]
@@ -310,7 +309,7 @@ pub struct SimulationTick {
     pub tick_id: u64,
     pub events_generated: i32,
     pub mode: SimMode,
-    pub timestamp: DateTime<Utc>,
+    pub timestamp: String,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -318,8 +317,8 @@ pub struct CreateOrder {
     pub customer: String,
     pub origin: String,
     pub destination: String,
-    pub scheduled_pickup: DateTime<Utc>,
-    pub scheduled_delivery: DateTime<Utc>,
+    pub scheduled_pickup: String,
+    pub scheduled_delivery: String,
     pub weight_kg: f64,
     pub priority: Priority,
 }

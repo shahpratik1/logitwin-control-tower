@@ -2,9 +2,10 @@ use crate::models::*;
 use chrono::{DateTime, Utc};
 use rand::prelude::*;
 use sqlx::Pool;
-use sqlx::Postgres;
+use sqlx::Sqlite;
 use std::sync::Arc;
 use tokio::sync::Mutex;
+use uuid::Uuid;
 
 pub struct SimulationEngine {
     pub tick_counter: Arc<Mutex<u64>>,
@@ -41,8 +42,17 @@ pub async fn generate_tick_events() -> Vec<String> {
         "DelayAlert",
         "DockAvailable",
         "FuelLow",
+    ];
 
-pub async fn seed_simulation(pool: &Pool<Postgres>) -> Result<(), sqlx::Error> {
+    for _ in 0..rng.gen_range(1..5) {
+        let event = event_types.choose(&mut rng).unwrap().to_string();
+        events.push(event);
+    }
+
+    events
+}
+
+pub async fn seed_simulation(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
     let mut rng = thread_rng();
 
     // Seed warehouses
@@ -125,10 +135,6 @@ pub async fn seed_simulation(pool: &Pool<Postgres>) -> Result<(), sqlx::Error> {
     }
 
     tracing::info!("Vehicles seeded: {}", warehouse_ids.len());
-    Ok(())
-}
-    ];
-
 
     // Seed docks
     for wh_id in &warehouse_ids {
@@ -210,11 +216,4 @@ pub async fn seed_simulation(pool: &Pool<Postgres>) -> Result<(), sqlx::Error> {
 
     tracing::info!("Simulation seed data inserted");
     Ok(())
-}
-    for _ in 0..rng.gen_range(1..5) {
-        let event = event_types.choose(&mut rng).unwrap().to_string();
-        events.push(event);
-    }
-
-    events
 }

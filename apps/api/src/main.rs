@@ -8,6 +8,8 @@ use axum::{
     Router,
 };
 use std::net::SocketAddr;
+use std::sync::Arc;
+use tokio::sync::Mutex;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 #[tokio::main]
@@ -31,6 +33,8 @@ async fn main() {
     if mode == "simulation" {
         simulation::seed_simulation(&pool).await.expect("failed to seed simulation");
     }
+
+    let sim_engine = Arc::new(Mutex::new(simulation::SimulationEngine::new()));
 
     let app = Router::new()
         // Health
@@ -57,7 +61,7 @@ async fn main() {
         .route("/api/v1/simulation/reset", post(routes::reset_simulation))
         // CORS + state
         .layer(tower_http::cors::CorsLayer::permissive())
-        .with_state(routes::AppState { pool });
+        .with_state(Arc::new(routes::AppState { pool, sim_engine }));
 
     let addr = SocketAddr::from(([0, 0, 0, 0], 8080));
     tracing::info!("listening on {}", addr);

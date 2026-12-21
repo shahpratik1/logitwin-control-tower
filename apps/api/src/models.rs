@@ -199,6 +199,9 @@ impl FromStr for Priority {
             "high" => Ok(Priority::High),
             "express" => Ok(Priority::Express),
             _ => Err(format!("invalid priority: {}", s)),
+        }
+    }
+}
 
 // ============================================================================
 // Warehouse / Dock Models
@@ -308,9 +311,6 @@ pub struct SimulationTick {
     pub events_generated: i32,
     pub mode: SimMode,
     pub timestamp: DateTime<Utc>,
-}
-        }
-    }
 }
 
 #[derive(Debug, Deserialize, ToSchema)]

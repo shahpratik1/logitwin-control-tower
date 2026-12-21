@@ -1,14 +1,17 @@
 use crate::db;
 use crate::models::*;
-use crate::simulation::SimulationEngine;
+use crate::simulation::{self, SimulationEngine};
 use axum::{
     extract::{Path, State},
     http::StatusCode,
     response::Json,
+    routing::{get, post},
+    Router,
 };
 use serde::Deserialize;
 use std::sync::Arc;
 use tokio::sync::Mutex;
+use uuid::Uuid;
 
 pub struct AppState {
     pub pool: db::DatabasePool,
@@ -34,7 +37,7 @@ pub fn routes() -> Router<AppStateRef> {
         .route("/api/v1/simulation/reset", post(reset_simulation))
 }
 
-async fn health(State(state): State<AppStateRef>) -> Json<serde_json::Value> {
+pub async fn health(State(state): State<AppStateRef>) -> Json<serde_json::Value> {
     let db_healthy = state.pool.acquire().await.is_ok();
 
     Json(serde_json::json!({
@@ -45,7 +48,7 @@ async fn health(State(state): State<AppStateRef>) -> Json<serde_json::Value> {
     }))
 }
 
-async fn openapi() -> Json<serde_json::Value> {
+pub async fn openapi() -> Json<serde_json::Value> {
     Json(serde_json::json!({
         "openapi": "3.0.0",
         "info": {
@@ -74,7 +77,7 @@ async fn openapi() -> Json<serde_json::Value> {
     }))
 }
 
-async fn get_kpis(State(state): State<AppStateRef>) -> Json<serde_json::Value> {
+pub async fn get_kpis(State(state): State<AppStateRef>) -> Json<serde_json::Value> {
     let mode = match std::env::var("MODE") {
         Ok(m) if m == "simulation" => SimMode::Simulation,
         _ => SimMode::Real,
@@ -84,11 +87,13 @@ async fn get_kpis(State(state): State<AppStateRef>) -> Json<serde_json::Value> {
         .fetch_one(&state.pool)
         .await
         .unwrap_or(0);
-    let order_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM orders WHERE status = $1", OrderStatus::Pending.to_string())
+    let order_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM orders WHERE status = $1")
+        .bind(OrderStatus::Pending.to_string())
         .fetch_one(&state.pool)
         .await
         .unwrap_or(0);
-    let delayed_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM orders WHERE status = $1", OrderStatus::Delayed.to_string())
+    let delayed_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM orders WHERE status = $1")
+        .bind(OrderStatus::Delayed.to_string())
         .fetch_one(&state.pool)
         .await
         .unwrap_or(0);
@@ -106,7 +111,7 @@ async fn get_kpis(State(state): State<AppStateRef>) -> Json<serde_json::Value> {
     Json(serde_json::to_value(&kpis).unwrap())
 }
 
-async fn get_fleet(State(state): State<AppStateRef>) -> Json<serde_json::Value> {
+pub async fn get_fleet(State(state): State<AppStateRef>) -> Json<serde_json::Value> {
     let vehicles: Vec<Vehicle> = sqlx::query_as("SELECT * FROM vehicles ORDER BY last_updated DESC")
         .fetch_all(&state.pool)
         .await
@@ -115,7 +120,7 @@ async fn get_fleet(State(state): State<AppStateRef>) -> Json<serde_json::Value> 
     Json(serde_json::to_value(&vehicles).unwrap())
 }
 
-async fn get_vehicle(Path(id): Path<Uuid>, State(state): State<AppStateRef>) -> Result<Json<Vehicle>, StatusCode> {
+pub async fn get_vehicle(Path(id): Path<Uuid>, State(state): State<AppStateRef>) -> Result<Json<Vehicle>, StatusCode> {
     let vehicle: Option<Vehicle> = sqlx::query_as("SELECT * FROM vehicles WHERE id = $1")
         .bind(id)
         .fetch_optional(&state.pool)
@@ -128,7 +133,7 @@ async fn get_vehicle(Path(id): Path<Uuid>, State(state): State<AppStateRef>) -> 
     }
 }
 
-async fn get_orders(State(state): State<AppStateRef>) -> Json<serde_json::Value> {
+pub async fn get_orders(State(state): State<AppStateRef>) -> Json<serde_json::Value> {
     let orders: Vec<Order> = sqlx::query_as("SELECT * FROM orders ORDER BY scheduled_pickup DESC LIMIT 100")
         .fetch_all(&state.pool)
         .await
@@ -148,7 +153,7 @@ pub struct CreateOrderBody {
     pub priority: String,
 }
 
-async fn create_order(
+pub async fn create_order(
     State(state): State<AppStateRef>,
     Json(payload): Json<CreateOrderBody>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
@@ -201,7 +206,7 @@ async fn create_order(
     })))
 }
 
-async fn get_order(Path(id): Path<Uuid>, State(state): State<AppStateRef>) -> Result<Json<Order>, StatusCode> {
+pub async fn get_order(Path(id): Path<Uuid>, State(state): State<AppStateRef>) -> Result<Json<Order>, StatusCode> {
     let order: Option<Order> = sqlx::query_as("SELECT * FROM orders WHERE id = $1")
         .bind(id)
         .fetch_optional(&state.pool)
@@ -214,7 +219,7 @@ async fn get_order(Path(id): Path<Uuid>, State(state): State<AppStateRef>) -> Re
     }
 }
 
-async fn get_warehouse(State(state): State<AppStateRef>) -> Json<serde_json::Value> {
+pub async fn get_warehouse(State(state): State<AppStateRef>) -> Json<serde_json::Value> {
     let warehouses: Vec<Warehouse> = sqlx::query_as("SELECT * FROM warehouses")
         .fetch_all(&state.pool)
         .await
@@ -223,7 +228,7 @@ async fn get_warehouse(State(state): State<AppStateRef>) -> Json<serde_json::Val
     Json(serde_json::to_value(&warehouses).unwrap())
 }
 
-async fn get_docks(State(state): State<AppStateRef>) -> Json<serde_json::Value> {
+pub async fn get_docks(State(state): State<AppStateRef>) -> Json<serde_json::Value> {
     let docks: Vec<Dock> = sqlx::query_as("SELECT * FROM docks ORDER BY warehouse_id, dock_number")
         .fetch_all(&state.pool)
         .await
@@ -232,7 +237,7 @@ async fn get_docks(State(state): State<AppStateRef>) -> Json<serde_json::Value> 
     Json(serde_json::to_value(&docks).unwrap())
 }
 
-async fn get_sim_mode(State(_state): State<AppStateRef>) -> Json<serde_json::Value> {
+pub async fn get_sim_mode(State(_state): State<AppStateRef>) -> Json<serde_json::Value> {
     let mode = match std::env::var("MODE") {
         Ok(m) if m == "simulation" => "simulation",
         _ => "real",
@@ -245,7 +250,7 @@ pub struct SetSimModeBody {
     pub mode: String,
 }
 
-async fn set_sim_mode(State(_state): State<AppStateRef>, Json(payload): Json<SetSimModeBody>) -> Json<serde_json::Value> {
+pub async fn set_sim_mode(State(_state): State<AppStateRef>, Json(payload): Json<SetSimModeBody>) -> Json<serde_json::Value> {
     let mode = if payload.mode == "simulation" { "simulation" } else { "real" };
     tracing::info!("Simulation mode set to: {}", mode);
     Json(serde_json::json!({ "mode": mode, "message": format!("Switched to {} mode", mode) }))
@@ -254,7 +259,7 @@ async fn set_sim_mode(State(_state): State<AppStateRef>, Json(payload): Json<Set
 #[derive(Deserialize)]
 pub struct SimTickBody {}
 
-async fn simulation_tick(State(state): State<AppStateRef>) -> Json<serde_json::Value> {
+pub async fn simulation_tick(State(state): State<AppStateRef>) -> Json<serde_json::Value> {
     let tick_id = state.sim_engine.lock().await.tick().await;
     let events = simulation::generate_tick_events().await;
 
@@ -267,14 +272,14 @@ async fn simulation_tick(State(state): State<AppStateRef>) -> Json<serde_json::V
     }))
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize)]
 pub struct InjectIncidentBody {
     pub incident_type: String,
     pub target_id: Option<String>,
     pub severity: String,
 }
 
-async fn inject_incident(State(_state): State<AppStateRef>, Json(payload): Json<InjectIncidentBody>) -> Json<serde_json::Value> {
+pub async fn inject_incident(State(_state): State<AppStateRef>, Json(payload): Json<InjectIncidentBody>) -> Json<serde_json::Value> {
     tracing::info!("Incident injected: {:?}", payload);
     Json(serde_json::json!({
         "incident_id": Uuid::new_v4(),
@@ -286,7 +291,7 @@ async fn inject_incident(State(_state): State<AppStateRef>, Json(payload): Json<
     }))
 }
 
-async fn reset_simulation(State(state): State<AppStateRef>) -> Json<serde_json::Value> {
+pub async fn reset_simulation(State(state): State<AppStateRef>) -> Json<serde_json::Value> {
     state.sim_engine.lock().await.tick_counter = Arc::new(Mutex::new(0));
     Json(serde_json::json!({
         "status": "reset",

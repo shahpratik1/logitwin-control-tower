@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   Truck, Clock, Package, Warehouse, AlertCircle,
-  Activity, Monitor, ToggleLeft, ToggleRight, Bot, Link, LayoutDashboard,
+  Activity, ToggleLeft, ToggleRight, Bot, LayoutDashboard,
+  AlertTriangle, ShieldAlert
 } from "lucide-react";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
@@ -19,23 +20,45 @@ interface Kpis {
   mode: string;
 }
 
+interface Incident {
+  type: string;
+}
+
 export default function Dashboard() {
   const [kpis, setKpis] = useState<Kpis | null>(null);
-  const [mode, setMode] = useState<string>("real");
   const [isSimulation, setIsSimulation] = useState(false);
+  const [mode, setMode] = useState("real");
   const [connected, setConnected] = useState(false);
-  const router = useRouter();
+  const [incidents, setIncidents] = useState<Incident[]>([]);
   const pathname = usePathname();
 
   useEffect(() => {
-    fetch(`${API_BASE}/kpis`)
-      .then((r) => r.json())
-      .then((data: Kpis) => {
+    let interval: NodeJS.Timeout;
+
+    const load = async () => {
+      try {
+        const [kpiRes, incRes] = await Promise.all([
+          fetch(`${API_BASE}/kpis`),
+          fetch(`${API_BASE}/incidents`).catch(() => ({ json: () => [] }))
+        ]);
+
+        const data: Kpis = await kpiRes.json();
         setKpis(data);
         setMode(data.mode);
         setIsSimulation(data.mode === "simulation");
-      })
-      .catch(console.error);
+
+        const inc: Incident[] = await incRes.json().catch(() => []);
+        setIncidents(Array.isArray(inc) ? inc : []);
+        setConnected(true);
+      } catch (err) {
+        setConnected(false);
+        console.error(err);
+      }
+    };
+
+    load();
+    interval = setInterval(load, 10000);
+    return () => clearInterval(interval);
   }, []);
 
   const toggleMode = async () => {
@@ -47,15 +70,11 @@ export default function Dashboard() {
     });
     setIsSimulation(!isSimulation);
     setMode(newMode);
-    setKpis((prev) => (prev ? { ...prev, mode: newMode } : null));
   };
 
   const tickSimulation = async () => {
     if (!isSimulation) return;
     await fetch(`${API_BASE}/simulation/tick`, { method: "POST" });
-    fetch(`${API_BASE}/kpis`)
-      .then((r) => r.json())
-      .then((data: Kpis) => setKpis(data));
   };
 
   const navItems = [
@@ -67,32 +86,40 @@ export default function Dashboard() {
   ];
 
   return (
-    <div className="min-h-screen bg-background">
-      <nav className="fixed top-0 left-0 right-0 z-50 bg-background/80 backdrop-blur border-b">
+    <div className="min-h-screen bg-gray-50">
+      <nav className="fixed top-0 left-0 right-0 z-40 bg-white border-b border-gray-200">
         <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
           <div className="flex items-center gap-8">
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 bg-logistics-600 rounded-lg flex items-center justify-center">
+              <div className="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-200">
                 <Truck className="w-5 h-5 text-white" />
               </div>
-              <span className="font-bold text-xl tracking-tight">LogiTwin</span>
+              <span className="font-bold text-xl tracking-tight text-gray-900">LogiTwin</span>
             </div>
-            <div className="hidden md:flex items-center gap-6 font-medium text-sm">
+            <div className="hidden md:flex items-center gap-6 text-sm font-medium text-gray-600">
               {navItems.map((item) => (
                 <a key={item.name} href={item.href}
-                  className={`hover:text-logistics-600 transition-colors ${pathname === item.href ? "text-logistics-600 font-semibold" : "text-muted-foreground"}`}>
+                  className={`hover:text-blue-600 transition-colors ${
+                    pathname === item.href ? "text-blue-600 font-semibold" : ""
+                  }`}>
                   {item.name}
                 </a>
               ))}
             </div>
           </div>
           <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2 px-3 py-2 rounded-full border text-xs font-medium">
-              <span className={`w-2 h-2 rounded-full ${connected ? "bg-green-500" : "bg-yellow-500 animate-pulse"}`}></span>
-              <span>{connected ? "Live" : "Connecting"}</span>
+            <div className="flex items-center gap-2 px-3 py-2 rounded-full border border-gray-200 bg-white shadow-sm">
+              <span className={`w-2 h-2 rounded-full ${connected ? "bg-green-500" : "bg-yellow-400 animate-pulse"}`}></span>
+              <span className={connected ? "text-green-600" : "text-yellow-600"} className="text-xs font-medium">
+                {connected ? "Live" : "Connecting"}
+              </span>
             </div>
             <button onClick={toggleMode}
-              className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all ${isSimulation ? "bg-logistics-600 text-white shadow-lg" : "bg-secondary text-secondary-foreground"}`}>
+              className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium shadow-sm transition-all ${
+                isSimulation
+                  ? "bg-blue-600 text-white shadow-lg shadow-blue-200"
+                  : "bg-gray-100 text-gray-600 border border-gray-200"
+              }`}>
               {isSimulation ? (
                 <> <ToggleRight className="w-4 h-4" /> <span>Real Mode</span> </>
               ) : (
@@ -103,45 +130,28 @@ export default function Dashboard() {
         </div>
       </nav>
 
-      <main className="pt-20 px-4 pb-8">
-        <div className="max-w-7xl mx-auto">
-          <div className={`rounded-xl p-6 mb-8 ${isSimulation ? "bg-amber-50 border border-amber-200" : "bg-blue-50 border border-blue-200"}`}>
-            <div className="flex items-center gap-3">
-              {isSimulation ? (
-                <div className="w-8 h-8 bg-amber-500 rounded-full flex items-center justify-center">
-                  <Bot className="w-5 h-5 text-white" />
-                </div>
-              ) : (
-                <div className="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center">
-                  <Link className="w-5 h-5 text-white" />
-                </div>
-              )}
-              <div>
-                <h3 className="font-semibold text-logistics-900">
-                  {isSimulation ? "🧬 Digital Twin Mode" : "🔴 Live API Mode"}
-                </h3>
-                <p className="text-sm text-logistics-600">
-                  {isSimulation
-                    ? "Running simulated logistics data."
-                    : "Connected to live logistics API."}
-                </p>
-              </div>
+      <div className="max-w-7xl mx-auto px-4 pt-20">
+
+        {incidents.length > 0 ? (
+          <div className="bg-red-50 border border-red-100 rounded-xl p-4 mb-6 flex items-center gap-3">
+            <AlertTriangle className="w-5 h-5 text-red-600" />
+            <div className="flex-1">
+              <p className="text-sm font-medium text-red-800">{incidents.length} Active Incident(s)</p>
+              <p className="text-xs text-red-600">{incidents.map(i => i.type).join(", ")}</p>
             </div>
-            <div className="mt-4 flex flex-wrap gap-2">
-              {isSimulation && (
-                <button
-                  onClick={tickSimulation}
-                  className="px-4 py-2 bg-amber-600 text-white rounded-lg text-sm font-medium hover:bg-amber-700 transition-colors flex items-center gap-2"
-                >
-                  <Activity className="w-4 h-4" /> ⚡ Tick Simulation
-                </button>
-              )}
-              <button onClick={() => router.push("/simulation")}
-                className="px-4 py-2 border rounded-lg text-sm font-medium hover:bg-muted transition-colors">
-                <Monitor className="w-4 h-4 mr-2" /> Advanced Controls
-              </button>
+            <button onClick={tickSimulation} className="text-xs bg-red-100 text-red-600 px-3 py-1 rounded hover:bg-red-200">
+              Resolve
+            </button>
+          </div>
+        ) : (
+          <div className="bg-green-50 border border-green-100 rounded-xl p-4 mb-6 flex items-center gap-3">
+            <ShieldAlert className="w-5 h-5 text-green-600" />
+            <div className="flex-1">
+              <p className="text-sm font-medium text-green-800">All Systems Normal</p>
+              <p className="text-xs text-green-600">No active incidents</p>
             </div>
           </div>
+        )}
           <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
             {kpis && [
               { label: "On-Time Rate", value: `${kpis.on_time_rate}%`, icon: Clock, color: "text-green-600" },
@@ -151,53 +161,53 @@ export default function Dashboard() {
               { label: "Delay Alerts", value: kpis.delay_alerts, icon: AlertCircle, color: "text-red-600" },
               { label: "WH Efficiency", value: `${kpis.warehouse_efficiency}%`, icon: Activity, color: "text-purple-600" },
             ].map((item) => (
-              <div key={item.label} className="bg-card p-5 rounded-xl border shadow-sm">
+              <div key={item.label} className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
                 <div className="flex items-center justify-between mb-2">
                   <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${item.color} bg-[${item.color}]/10`}>
                     <item.icon className="w-5 h-5" />
                   </div>
-                  <span className="text-muted-foreground text-xs font-medium">MODE: {mode.toUpperCase()}</span>
+                  <span className="text-gray-500 text-xs font-medium">MODE: {mode.toUpperCase()}</span>
                 </div>
                 <div className="flex items-baseline gap-1">
-                  <span className="text-2xl font-bold">{item.value}</span>
+                  <span className="text-2xl font-bold text-gray-900">{item.value}</span>
                 </div>
-                <p className="text-xs text-muted-foreground mt-1">{item.label}</p>
+                <p className="text-xs text-gray-500 mt-1">{item.label}</p>
               </div>
             ))}
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 mb-8">
-            <a href="/fleet" className="bg-card p-6 rounded-xl border hover:border-primary/50 transition-colors cursor-pointer group">
-              <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center text-blue-600 group-hover:bg-blue-100 transition-colors mb-4">
+            <a href="/fleet" className="bg-white p-6 rounded-xl border border-gray-200 hover:border-blue-200 hover:bg-blue-50 transition-colors">
+              <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center text-blue-600 mb-4">
                 <Truck className="w-5 h-5" />
               </div>
-              <h4 className="font-semibold mb-2">Fleet Management</h4>
-              <p className="text-sm text-muted-foreground">Track vehicles, ETAs, and status</p>
+              <h4 className="font-semibold text-gray-900 mb-2">Fleet Management</h4>
+              <p className="text-sm text-gray-500">Track vehicles, ETAs, and status</p>
             </a>
-            <a href="/orders" className="bg-card p-6 rounded-xl border hover:border-primary/50 transition-colors cursor-pointer group">
-              <div className="w-10 h-10 rounded-lg bg-orange-50 flex items-center justify-center text-orange-600 group-hover:bg-orange-100 transition-colors mb-4">
+            <a href="/orders" className="bg-white p-6 rounded-xl border border-gray-200 hover:border-orange-200 hover:bg-orange-50 transition-colors">
+              <div className="w-10 h-10 rounded-lg bg-orange-50 flex items-center justify-center text-orange-600 mb-4">
                 <Package className="w-5 h-5" />
               </div>
-              <h4 className="font-semibold mb-2">Order Control</h4>
-              <p className="text-sm text-muted-foreground">Manage inbound/outbound orders</p>
+              <h4 className="font-semibold text-gray-900 mb-2">Order Control</h4>
+              <p className="text-sm text-gray-500">Manage inbound/outbound orders</p>
             </a>
-            <a href="/warehouse" className="bg-card p-6 rounded-xl border hover:border-primary/50 transition-colors cursor-pointer group">
-              <div className="w-10 h-10 rounded-lg bg-purple-50 flex items-center justify-center text-purple-600 group-hover:bg-purple-100 transition-colors mb-4">
+            <a href="/warehouse" className="bg-white p-6 rounded-xl border border-gray-200 hover:border-purple-200 hover:bg-purple-50 transition-colors">
+              <div className="w-10 h-10 rounded-lg bg-purple-50 flex items-center justify-center text-purple-600 mb-4">
                 <Warehouse className="w-5 h-5" />
               </div>
-              <h4 className="font-semibold mb-2">Warehouse Ops</h4>
-              <p className="text-sm text-muted-foreground">Dock doors and capacity</p>
+              <h4 className="font-semibold text-gray-900 mb-2">Warehouse Ops</h4>
+              <p className="text-sm text-gray-500">Dock doors and capacity</p>
             </a>
-            <a href="/simulation" className="bg-card p-6 rounded-xl border hover:border-primary/50 transition-colors cursor-pointer group">
-              <div className="w-10 h-10 rounded-lg bg-amber-50 flex items-center justify-center text-amber-600 group-hover:bg-amber-100 transition-colors mb-4">
+            <a href="/simulation" className="bg-white p-6 rounded-xl border border-gray-200 hover:border-amber-200 hover:bg-amber-50 transition-colors">
+              <div className="w-10 h-10 rounded-lg bg-amber-50 flex items-center justify-center text-amber-600 mb-4">
                 <Bot className="w-5 h-5" />
               </div>
-              <h4 className="font-semibold mb-2">Digital Twin</h4>
-              <p className="text-sm text-muted-foreground">Simulate and test scenarios</p>
+              <h4 className="font-semibold text-gray-900 mb-2">Digital Twin</h4>
+              <p className="text-sm text-gray-500">Simulate and test scenarios</p>
             </a>
           </div>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

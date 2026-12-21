@@ -18,6 +18,8 @@ LogiTwin brings core logistics views into one workspace:
 
 The map uses public OpenStreetMap tiles and attribution. Live telematics and external WMS/ERP connections are not implemented.
 
+![Fleet overview showing vehicle positions on OpenStreetMap](docs/screenshots/fleet-map.png)
+
 ---
 
 ## 2 · Test a disruption without changing source records
@@ -31,6 +33,8 @@ The Digital Twin page advances a separate simulation overlay:
 
 This makes the scenario repeatable and keeps the demo isolated from its source fleet rows.
 
+![Digital twin controls for operating mode, scenario advancement, and disruptions](docs/screenshots/digital-twin.png)
+
 ---
 
 ## 3 · Put innovation ideas into a review workflow
@@ -42,6 +46,8 @@ The Innovation workbench turns **robotics** and **additive-manufacturing / 3D-pr
 - Track the review as **screening**, **approved**, or **declined**.
 
 This is an assessment workflow—not robot orchestration, printer control, or a claim that a business case has been approved.
+
+![Innovation workbench with robotics and additive-manufacturing assessment forms](docs/screenshots/innovation-workbench.png)
 
 ---
 

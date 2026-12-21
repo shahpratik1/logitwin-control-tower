@@ -56,9 +56,10 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply text-foreground;
     font-feature-settings: "rlig" 1, "calt" 1;
     font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: transparent;
   }
 }
 
@@ -67,16 +68,20 @@
     text-wrap: balance;
   }
   .bg-gradient-mesh {
-    background: radial-gradient(circle at 25% 25%, #dbeafe 0%, transparent 50%),
-                radial-gradient(circle at 75% 75%, #e0e7ff 0%, transparent 50%),
-                radial-gradient(circle at 50% 0%, #fce7f3 0%, transparent 50%);
+    background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 50%, #e2e8f0 100%);
   }
   .glass-panel {
-    background: rgba(255, 255, 255, 0.7);
-    backdrop-filter: blur(12px);
-    border: 1px solid rgba(255, 255, 255, 0.6);
+    background: rgba(15, 23, 42, 0.85);
+    backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
   }
   .chart-gradient {
     fill: url(#chartGradient);
+  }
+  .centered-container {
+    max-width: 1280px;
+    margin-left: auto;
+    margin-right: auto;
+    width: 100%;
   }
 }

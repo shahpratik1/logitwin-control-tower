@@ -25,7 +25,7 @@ export function GlassCard({
     <div
       {...props}
       className={cn(
-        "relative rounded-2xl bg-white/80 backdrop-blur-md border border-white/50 shadow-sm",
+        "relative rounded-2xl bg-white/30 backdrop-blur-md border border-white/30 shadow-sm",
         hover && "hover:shadow-xl hover:bg-white/90 transition-all duration-300",
         paddingClasses[padding],
         className

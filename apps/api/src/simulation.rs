@@ -57,10 +57,10 @@ pub async fn seed_simulation(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
 
     // Seed warehouses
     let warehouses = vec![
-        ("Seifert Hub Ulm", "Ulm, Germany", 500),
-        ("Seifert Hub Bremen", "Bremen, Germany", 400),
-        ("Seifert Hub Leipzig", "Leipzig, Germany", 350),
-        ("Seifert Hub Katowice", "Katowice, Poland", 300),
+        ("Hub Ulm", "Ulm, Germany", 500),
+        ("Hub Bremen", "Bremen, Germany", 400),
+        ("Hub Leipzig", "Leipzig, Germany", 350),
+        ("Hub Katowice", "Katowice, Poland", 300),
     ];
 
     for (name, location, capacity) in warehouses {

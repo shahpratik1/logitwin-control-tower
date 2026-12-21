@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Truck, MapPin, Clock, RefreshCw } from "lucide-react";
+import { Truck, MapPin, Clock, RefreshCw, AlertTriangle, CheckCircle } from "lucide-react";
 import { fetchJson } from "@/lib/api";
 
 interface Vehicle {
@@ -26,15 +26,24 @@ export default function FleetPage() {
       .catch(console.error);
   }, []);
 
+  const statusConfig: Record<string, { color: string; bg: string }> = {
+  en_route: { color: "text-blue-700", bg: "bg-blue-100" },
+  loading: { color: "text-amber-700", bg: "bg-amber-100" },
+  unloading: { color: "text-purple-700", bg: "bg-purple-100" },
+  maintenance: { color: "text-red-700", bg: "bg-red-100" },
+  offline: { color: "text-slate-700", bg: "bg-slate-100" },
+};
+
+  const stats = {
+    total: vehicles.length,
+    active: vehicles.filter(v => v.status === "en_route").length,
+    delayed: vehicles.filter(v => v.status === "maintenance").length,
+    avgFuel: vehicles.length > 0 ? Math.round(vehicles.reduce((sum, v) => sum + v.fuel_level, 0) / vehicles.length) : 0,
+  };
+
   const statusColor = (status: string) => {
-    switch (status) {
-      case "en_route": return "bg-blue-100 text-blue-700";
-      case "loading": return "bg-amber-100 text-amber-700";
-      case "unloading": return "bg-purple-100 text-purple-700";
-      case "maintenance": return "bg-red-100 text-red-700";
-      case "offline": return "bg-gray-100 text-gray-700";
-      default: return "bg-green-100 text-green-700";
-    }
+    const cfg = statusConfig[status];
+    return cfg ? `${cfg.bg} ${cfg.color}` : "bg-slate-100 text-slate-700";
   };
 
   if (loading) return <div className="max-w-7xl mx-auto py-10 text-center">Loading fleet...</div>;

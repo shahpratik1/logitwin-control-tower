@@ -1,6 +1,6 @@
 # LogiTwin Control Tower
 
-**A full-stack logistics control tower with real-time data and digital twin simulation.** Built as a job pitch for a logistics digitalization / operations role at Seifert Logistics Group.
+**A full-stack logistics control tower with real-time data and digital twin simulation.** Built as a job pitch for a logistics digitalization / operations role.
 
 [![CI](https://github.com/shahpratik1/logitwin-control-tower/actions/workflows/ci.yml/badge.svg)](https://github.com/shahpratik1/logitwin-control-tower/actions/workflows/ci.yml)
 
@@ -8,7 +8,7 @@
 
 ## 🎯 The Pitch (30 Seconds)
 
-Seifert Logistics moves freight across 45+ European locations. Operations teams need real-time visibility into fleet, orders, and warehouse capacity — plus a way to test routing and incident response without risking live shipments.
+A European logistics network spanning 45+ locations. Operations teams need real-time visibility into fleet, orders, and warehouse capacity — plus a way to test routing and incident response without risking live shipments.
 
 **LogiTwin Control Tower** delivers exactly that:
 

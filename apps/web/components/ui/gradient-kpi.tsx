@@ -25,14 +25,14 @@ export function GradientKPI({
     <motion.div
       whileHover={{ y: -4 }}
       className={cn(
-        "relative rounded-2xl p-6 overflow-hidden group",
-        gradient
+        "relative rounded-2xl p-6 overflow-hidden group h-full",
+        gradient,
+        "border border-white/20 shadow-md"
       )}
     >
       {/* Gradient background blob */}
-      <div className="absolute top-0 right-0 w-32 h-32 bg-white/20 rounded-full blur-3xl group-hover:opacity-80 transition-opacity duration-500" />
 
-      <div className="relative z-10 flex flex-col">
+      <div className="relative z-10 flex flex-col h-full">
         <div className="flex items-center justify-between mb-2">
           <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-white/20 backdrop-blur-sm">
             {icon}
@@ -47,6 +47,9 @@ export function GradientKPI({
         <p className="text-xs text-slate-200/80">{title}</p>
         {subtitle && <p className="text-[10px] text-slate-300/60 mt-0.5">{subtitle}</p>}
       </div>
+
+      {/* Decorative bottom-right corner */}
+      <div className="absolute bottom-0 right-0 w-24 h-24 bg-white/10 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
     </motion.div>
   );
 }

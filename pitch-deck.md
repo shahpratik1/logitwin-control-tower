@@ -1,7 +1,7 @@
 # LogiTwin Control Tower — Pitch Deck
 
 **Position:** Logistics Digitalization / Operations / WMS Role  
-**Company:** Seifert Logistics Group  
+**Company:** Logistics Group (Private)  
 **Candidate:** Pratik Shah  
 **Demo:** https://logitwin-control-tower.vercel.app  
 **Repo:** https://github.com/pratikshah/logitwin-control-tower  
@@ -10,7 +10,7 @@
 
 ## Slide 1: The Problem
 
-Seifert Logistics moves freight across 45+ European locations with 3,500+ employees. Operations teams need:
+A European logistics network spanning 45+ locations with 3,500+ employees. Operations teams need:
 
 - Real-time visibility into fleet, orders, and warehouse capacity
 - A way to test routing and incident response without risking live shipments
@@ -109,7 +109,7 @@ Full OpenAPI spec at `/docs/openapi.json`.
 
 ## Slide 8: Next Steps
 
-1. Connect to Seifert's existing WMS/ERP via API adapters
+1. Connect to existing WMS/ERP via API adapters
 2. Add role-based access control (dispatcher, manager, admin)
 3. Add predictive ETA using historical data
 4. Add mobile driver app (React Native)

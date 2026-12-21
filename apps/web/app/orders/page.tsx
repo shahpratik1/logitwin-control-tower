@@ -77,7 +77,7 @@ export default function OrdersPage() {
                 <td className="py-3 text-muted-foreground">{o.customer}</td>
                 <td className="py-3 text-muted-foreground">{o.origin} → {o.destination}</td>
                 <td className="py-3"><span className={`px-2 py-1 rounded-full text-xs font-medium ${statusColor(o.status)}`}>{o.status.replace("_", " ")}</span></td>
-                <td className="py-3"><span className={`px-2 py-1 rounded-full text-xs font-medium ${priorityColor(o.priority)}`} className="text-white">{o.priority}</span></td>
+                <td className="py-3"><span className={`px-2 py-1 rounded-full text-xs font-medium ${priorityColor(o.priority)} text-white`}>{o.priority}</span></td>
                 <td className="py-3 text-muted-foreground">{o.weight_kg.toLocaleString()} kg</td>
                 <td className="py-3 text-muted-foreground">{new Date(o.scheduled_pickup).toLocaleDateString()}</td>
               </tr>

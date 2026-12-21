@@ -1,186 +1,239 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bot, Play, RefreshCw, AlertTriangle, Settings } from "lucide-react";
+import { AlertTriangle, Bot, Play, RotateCcw, Settings } from "lucide-react";
 import { fetchJson, postJson } from "@/lib/api";
+import { SectionHeader } from "@/components/layout/section-header";
+
+interface SimulationTickResult {
+  tick_id: number;
+  events_generated: number;
+  events: string[];
+  mode: string;
+  timestamp: string;
+}
 
 export default function SimulationPage() {
   const [mode, setMode] = useState<string>("real");
-  const [tickResult, setTickResult] = useState<any>(null);
+  const [tickResult, setTickResult] = useState<SimulationTickResult | null>(null);
   const [loading, setLoading] = useState(false);
+  const [modeLoading, setModeLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
     fetchJson<{ mode: string }>("/api/v1/simulation/mode")
-      .then((d) => setMode(d.mode))
-      .catch(console.error);
+      .then((data) => {
+        if (active) setMode(data.mode);
+      })
+      .catch((loadError: unknown) => {
+        if (active) setError(loadError instanceof Error ? loadError.message : "Simulation mode could not be loaded.");
+      })
+      .finally(() => {
+        if (active) setModeLoading(false);
+      });
+    return () => { active = false; };
   }, []);
 
   const setSimMode = async (newMode: string) => {
     setLoading(true);
-    await postJson("/api/v1/simulation/mode", { mode: newMode });
-    setMode(newMode);
-    setLoading(false);
+    setError(null);
+    setNotice(null);
+    try {
+      const result = await postJson<{ mode: string }>("/api/v1/simulation/mode", { mode: newMode });
+      setMode(result.mode);
+      setNotice(result.mode === "simulation" ? "Digital twin mode is active." : "Live API mode is active.");
+    } catch (actionError) {
+      setError(actionError instanceof Error ? actionError.message : "The operating mode could not be changed.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const runTick = async () => {
     setLoading(true);
-    const result = await postJson("/api/v1/simulation/tick", {});
-    setTickResult(result);
-    setLoading(false);
+    setError(null);
+    setNotice(null);
+    try {
+      setTickResult(await postJson<SimulationTickResult>("/api/v1/simulation/tick", {}));
+      setNotice("Simulation advanced by one tick.");
+    } catch (actionError) {
+      setError(actionError instanceof Error ? actionError.message : "The simulation could not be advanced.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const injectIncident = async (type: string) => {
     setLoading(true);
-    await postJson("/api/v1/simulation/incident", {
-      incident_type: type,
-      target_id: null,
-      severity: "high",
-    });
-    setLoading(false);
+    setError(null);
+    setNotice(null);
+    try {
+      await postJson("/api/v1/simulation/incident", {
+        incident_type: type,
+        target_id: null,
+        severity: "high",
+      });
+      setNotice("Scenario added to the digital twin.");
+    } catch (actionError) {
+      setError(actionError instanceof Error ? actionError.message : "The scenario could not be added.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const resetSim = async () => {
     setLoading(true);
-    await postJson("/api/v1/simulation/reset", {});
-    setTickResult(null);
-    setLoading(false);
+    setError(null);
+    setNotice(null);
+    try {
+      await postJson("/api/v1/simulation/reset", {});
+      setTickResult(null);
+      setNotice("The digital twin has been reset.");
+    } catch (actionError) {
+      setError(actionError instanceof Error ? actionError.message : "The digital twin could not be reset.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <div className="max-w-7xl mx-auto py-10 px-4">
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <h1 className="text-2xl font-bold">Digital Twin & Simulation</h1>
-          <p className="text-muted-foreground">
-            Test scenarios, inject incidents, and validate the control tower
-            without touching live data.
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className={`px-3 py-1 rounded-full text-xs font-medium ${mode === "simulation" ? "bg-amber-100 text-amber-700" : "bg-blue-100 text-blue-700"}`}>
-            {mode === "simulation" ? "🧬 Simulation Active" : "🔴 Live Mode"}
+    <div>
+      <SectionHeader
+        eyebrow="Digital development · Validation"
+        title="Digital twin & simulation"
+        description="Explore operational scenarios and test responses in a simulated environment before changing live processes."
+        action={
+          <span className={`inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium ${mode === "simulation" ? "border-[#ead1b7] bg-[#fff8ee] text-[#915f31]" : "border-[#dfe4dd] bg-white text-[#53665a]"}`}>
+            <span className={`h-2 w-2 rounded-full ${mode === "simulation" ? "bg-[#c18a4d]" : "bg-[#668b6f]"}`} />
+            {modeLoading ? "Checking mode…" : mode === "simulation" ? "Simulation active" : "Live API mode"}
           </span>
-        </div>
-      </div>
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-        <div className="bg-card border rounded-xl p-6 shadow-sm">
-          <h3 className="font-semibold mb-4 flex items-center gap-2">
-            <Settings className="w-4 h-4" /> Mode Control
-          </h3>
-          <div className="space-y-3">
+        }
+      />
+      {error && <div role="alert" className="mb-5 rounded-xl border border-[#edc8ba] bg-[#fff7f3] px-4 py-3 text-sm text-[#8b4932]">Action unavailable: {error}</div>}
+      {notice && <div role="status" className="mb-5 rounded-xl border border-[#dce5dc] bg-[#edf3ee] px-4 py-3 text-sm text-[#42604a]">{notice}</div>}
+      <div className="mb-7 grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <section className="rounded-xl border border-[#e5e8e2] bg-white p-5 shadow-[0_1px_3px_rgba(27,39,32,0.04)]">
+          <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-[#2c3d33]">
+            <Settings aria-hidden="true" className="h-4 w-4 text-[#53785d]" /> Mode control
+          </h2>
+          <div className="space-y-2">
             <button
-              onClick={() => setSimMode("real")}
-              className={`w-full py-3 px-4 rounded-lg text-left font-medium transition-all ${mode === "real" ? "bg-logistics-600 text-white shadow" : "border hover:bg-muted"}`}
+              onClick={() => void setSimMode("real")}
+              disabled={loading || modeLoading || mode === "real"}
+              className={`min-h-11 w-full rounded-lg px-4 text-left text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c96f4a] ${mode === "real" ? "bg-[#294337] text-white" : "border border-[#e5e8e2] text-[#43554a] hover:bg-[#f8faf7]"}`}
             >
-              <span className="w-4 h-4 mr-2" /> Live API Mode
+              Live API mode
             </button>
             <button
-              onClick={() => setSimMode("simulation")}
-              className={`w-full py-3 px-4 rounded-lg text-left font-medium transition-all ${mode === "simulation" ? "bg-logistics-600 text-white shadow" : "border hover:bg-muted"}`}
+              onClick={() => void setSimMode("simulation")}
+              disabled={loading || modeLoading || mode === "simulation"}
+              className={`min-h-11 w-full rounded-lg px-4 text-left text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c96f4a] ${mode === "simulation" ? "bg-[#294337] text-white" : "border border-[#e5e8e2] text-[#43554a] hover:bg-[#f8faf7]"}`}
             >
-              <span className="w-4 h-4 mr-2" /> Digital Twin
+              Digital twin
             </button>
           </div>
-        </div>
+        </section>
 
-        <div className="bg-card border rounded-xl p-6 shadow-sm">
-          <h3 className="font-semibold mb-4 flex items-center gap-2">
-            <Play className="w-4 h-4" /> Simulation Tick
-          </h3>
-          <p className="text-sm text-muted-foreground mb-4">
-            Advance the simulation by one tick to generate new logistics events.
+        <section className="rounded-xl border border-[#e5e8e2] bg-white p-5 shadow-[0_1px_3px_rgba(27,39,32,0.04)]">
+          <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-[#2c3d33]">
+            <Play aria-hidden="true" className="h-4 w-4 text-[#53785d]" /> Advance scenario
+          </h2>
+          <p className="mb-5 text-sm leading-6 text-[#68756e]">
+            Advance the digital twin by one tick and inspect the response returned by the simulation service.
           </p>
           <button
-            onClick={runTick}
-            disabled={mode !== "simulation" || loading}
-            className={`w-full py-3 px-4 rounded-lg font-medium transition-all disabled:opacity-50 ${mode === "simulation" ? "bg-amber-600 text-white hover:bg-amber-700" : "bg-muted text-muted-foreground"}`}
+            onClick={() => void runTick()}
+            disabled={mode !== "simulation" || loading || modeLoading}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#294337] px-4 text-sm font-medium text-white hover:bg-[#20372b] disabled:cursor-not-allowed disabled:bg-[#dfe4dd] disabled:text-[#626e66] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c96f4a] focus-visible:ring-offset-2"
           >
-            {loading ? "Ticking..." : "⚡ Run Simulation Tick"}
+            <Play aria-hidden="true" className="h-4 w-4" />
+            {loading ? "Working…" : "Run simulation tick"}
           </button>
-        </div>
+        </section>
 
-        <div className="bg-card border rounded-xl p-6 shadow-sm">
-          <h3 className="font-semibold mb-4 flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4" /> Incident Injection
-          </h3>
-          <p className="text-sm text-muted-foreground mb-4">
-            Inject realistic disruptions to test alerting and routing.
+        <section className="rounded-xl border border-[#e5e8e2] bg-white p-5 shadow-[0_1px_3px_rgba(27,39,32,0.04)]">
+          <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-[#2c3d33]">
+            <AlertTriangle aria-hidden="true" className="h-4 w-4 text-[#9b4e30]" /> Scenario injection
+          </h2>
+          <p className="mb-4 text-sm leading-6 text-[#68756e]">
+            Add a simulated disruption to explore operational responses. Available only in digital twin mode.
           </p>
           <div className="space-y-2">
             <button
-              onClick={() => injectIncident("traffic_delay")}
-              className="w-full py-2 px-3 rounded-lg text-left text-sm border hover:bg-muted"
+              onClick={() => void injectIncident("traffic_delay")}
+              disabled={mode !== "simulation" || loading || modeLoading}
+              className="min-h-10 w-full rounded-lg border border-[#e5e8e2] px-3 text-left text-sm text-[#43554a] hover:bg-[#f8faf7] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c96f4a]"
             >
-              🚦 Traffic Delay
+              Traffic delay
             </button>
             <button
-              onClick={() => injectIncident("vehicle_breakdown")}
-              className="w-full py-2 px-3 rounded-lg text-left text-sm border hover:bg-muted"
+              onClick={() => void injectIncident("vehicle_breakdown")}
+              disabled={mode !== "simulation" || loading || modeLoading}
+              className="min-h-10 w-full rounded-lg border border-[#e5e8e2] px-3 text-left text-sm text-[#43554a] hover:bg-[#f8faf7] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c96f4a]"
             >
-              🔧 Vehicle Breakdown
+              Vehicle breakdown
             </button>
             <button
-              onClick={() => injectIncident("weather_disruption")}
-              className="w-full py-2 px-3 rounded-lg text-left text-sm border hover:bg-muted"
+              onClick={() => void injectIncident("weather_disruption")}
+              disabled={mode !== "simulation" || loading || modeLoading}
+              className="min-h-10 w-full rounded-lg border border-[#e5e8e2] px-3 text-left text-sm text-[#43554a] hover:bg-[#f8faf7] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c96f4a]"
             >
-              🌧️ Weather Disruption
+              Weather disruption
             </button>
             <button
-              onClick={() => injectIncident("port_congestion")}
-              className="w-full py-2 px-3 rounded-lg text-left text-sm border hover:bg-muted"
+              onClick={() => void injectIncident("port_congestion")}
+              disabled={mode !== "simulation" || loading || modeLoading}
+              className="min-h-10 w-full rounded-lg border border-[#e5e8e2] px-3 text-left text-sm text-[#43554a] hover:bg-[#f8faf7] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c96f4a]"
             >
-              🚢 Port Congestion
+              Port congestion
             </button>
           </div>
-        </div>
+          <button
+            type="button"
+            disabled={mode !== "simulation" || loading || modeLoading}
+            onClick={() => {
+              if (window.confirm("Reset the current digital twin scenario?")) void resetSim();
+            }}
+            className="mt-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium text-[#68756e] hover:bg-[#f5f6f3] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c96f4a]"
+          >
+            <RotateCcw aria-hidden="true" className="h-4 w-4" /> Reset scenario
+          </button>
+        </section>
       </div>
       {tickResult && (
-        <div className="bg-card border rounded-xl p-6 shadow-sm mb-8">
-          <h3 className="font-semibold mb-3 flex items-center gap-2">
-            <RefreshCw className="w-4 h-4" /> Tick Result
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="bg-muted p-4 rounded-lg">
-              <div className="text-xs text-muted-foreground">Tick ID</div>
-              <div className="font-mono font-bold">{tickResult.tick_id}</div>
-            </div>
-            <div className="bg-muted p-4 rounded-lg">
-              <div className="text-xs text-muted-foreground">Events Generated</div>
-              <div className="font-mono font-bold">{tickResult.events_generated}</div>
-            </div>
-            <div className="bg-muted p-4 rounded-lg">
-              <div className="text-xs text-muted-foreground">Mode</div>
-              <div className="font-mono font-bold">{tickResult.mode}</div>
-            </div>
+        <section className="mb-7 rounded-xl border border-[#e5e8e2] bg-white p-5 shadow-[0_1px_3px_rgba(27,39,32,0.04)]">
+          <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-[#2c3d33]">
+            <Bot aria-hidden="true" className="h-4 w-4 text-[#53785d]" /> Latest simulation result
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-lg bg-[#f6f7f4] p-4"><div className="text-xs text-[#626e66]">Tick ID</div><div className="mt-1 font-mono font-semibold text-[#33463a]">{tickResult.tick_id}</div></div>
+            <div className="rounded-lg bg-[#f6f7f4] p-4"><div className="text-xs text-[#626e66]">Events generated</div><div className="mt-1 font-mono font-semibold text-[#33463a]">{tickResult.events_generated}</div></div>
+            <div className="rounded-lg bg-[#f6f7f4] p-4"><div className="text-xs text-[#626e66]">Mode</div><div className="mt-1 font-mono font-semibold capitalize text-[#33463a]">{tickResult.mode}</div></div>
           </div>
-          <div className="mt-4">
-            <div className="text-xs text-muted-foreground mb-1">Events:</div>
-            <div className="flex gap-2">
-              {tickResult.events.map((e: string, i: number) => (
-                <span key={i} className="px-2 py-1 bg-blue-50 text-blue-700 rounded text-xs border">
-                  {e}
-                </span>
+          <p className="mt-3 text-xs text-[#626e66]">Generated at {new Date(tickResult.timestamp).toLocaleString()}</p>
+          {tickResult.events.length > 0 && (
+            <ul aria-label="Generated events" className="mt-3 flex flex-wrap gap-2">
+              {tickResult.events.map((event, index) => (
+                <li key={`${event}-${index}`} className="rounded-full border border-[#dfe8df] bg-[#f7faf6] px-3 py-1 text-xs text-[#53665a]">{event}</li>
               ))}
-            </div>
-          </div>
-        </div>
+            </ul>
+          )}
+        </section>
       )}
 
-      <div className="bg-amber-50 border border-amber-200 rounded-xl p-6">
-        <h3 className="font-semibold mb-2">Why a Digital Twin?</h3>
-        <p className="text-sm text-amber-800 mb-3">
-          The digital twin lets you test the control tower with synthetic data
-          that mirrors real-world logistics patterns. You can:
-        </p>
-        <ul className="text-sm text-amber-700 space-y-1 list-disc pl-5">
-          <li>Validate routing algorithms without affecting live shipments</li>
-          <li>Test incident response and alerting under stress</li>
-          <li>
-            Demo the system to stakeholders with consistent, reproducible data
-          </li>
-          <li>Switch seamlessly between real and simulated data with one toggle</li>
-        </ul>
-      </div>
+      <section className="rounded-xl border border-[#dce5dc] bg-[#edf3ee] p-5">
+        <div className="flex items-start gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-[#436750]"><Bot aria-hidden="true" className="h-[18px] w-[18px]" /></div>
+          <div>
+            <h2 className="text-sm font-semibold text-[#294337]">A safe space to validate change</h2>
+            <p className="mt-1 max-w-3xl text-sm leading-6 text-[#607266]">
+              Simulated incidents help teams rehearse exception handling and compare process choices without intentionally changing live shipment data. Mode and scenario actions are sent to the simulation service and errors are reported above.
+            </p>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

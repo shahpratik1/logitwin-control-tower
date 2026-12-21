@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Truck, MapPin, Clock, RefreshCw, AlertTriangle, CheckCircle } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Truck, RefreshCw } from "lucide-react";
 import { fetchJson } from "@/lib/api";
+import { SectionHeader } from "@/components/layout/section-header";
 
 interface Vehicle {
   id: string;
@@ -19,20 +20,29 @@ interface Vehicle {
 export default function FleetPage() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchJson<Vehicle[]>("/api/v1/fleet")
-      .then((data) => { setVehicles(data); setLoading(false); })
-      .catch(console.error);
+  const loadVehicles = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setVehicles(await fetchJson<Vehicle[]>("/api/v1/fleet"));
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Fleet data could not be loaded.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
+  useEffect(() => { void loadVehicles(); }, [loadVehicles]);
+
   const statusConfig: Record<string, { color: string; bg: string }> = {
-  en_route: { color: "text-blue-700", bg: "bg-blue-100" },
-  loading: { color: "text-amber-700", bg: "bg-amber-100" },
-  unloading: { color: "text-purple-700", bg: "bg-purple-100" },
-  maintenance: { color: "text-red-700", bg: "bg-red-100" },
-  offline: { color: "text-slate-700", bg: "bg-slate-100" },
-};
+    en_route: { color: "text-[#3f624a]", bg: "bg-[#edf3ee]" },
+    loading: { color: "text-[#8a642c]", bg: "bg-[#fff5e5]" },
+    unloading: { color: "text-[#66527c]", bg: "bg-[#f1eef7]" },
+    maintenance: { color: "text-[#8b4932]", bg: "bg-[#fff0ec]" },
+    offline: { color: "text-[#59675e]", bg: "bg-[#f1f3f0]" },
+  };
 
   const stats = {
     total: vehicles.length,
@@ -46,53 +56,86 @@ export default function FleetPage() {
     return cfg ? `${cfg.bg} ${cfg.color}` : "bg-slate-100 text-slate-700";
   };
 
-  if (loading) return <div className="max-w-7xl mx-auto py-10 text-center">Loading fleet...</div>;
-
   return (
-    <div className="max-w-7xl mx-auto py-10 px-4">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">Fleet Management</h1>
-        <button className="flex items-center gap-2 text-sm hover:underline"><RefreshCw className="w-4 h-4" /> Refresh</button>
-      </div>
+    <div>
+      <SectionHeader
+        eyebrow="Operations · Transport"
+        title="Fleet management"
+        description="Monitor vehicle status, location and readiness across the network."
+        action={
+          <button onClick={() => void loadVehicles()} disabled={loading} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#dfe4dd] bg-white px-3 text-sm font-medium text-[#43554a] hover:bg-[#f8faf7] disabled:cursor-wait disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c96f4a]">
+            <RefreshCw aria-hidden="true" className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Refresh
+          </button>
+        }
+      />
 
-      <div className="bg-card border rounded-xl p-6 shadow-sm overflow-x-auto">
+      {error && (
+        <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#edc8ba] bg-[#fff7f3] px-4 py-3 text-sm text-[#8b4932]">
+          <span>Fleet data is unavailable: {error}</span>
+          <button onClick={() => void loadVehicles()} className="min-h-9 rounded-lg px-3 font-medium hover:bg-[#f9e8e0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c96f4a]">Try again</button>
+        </div>
+      )}
+
+      {loading && vehicles.length === 0 ? (
+        <div role="status" className="rounded-xl border border-[#e5e8e2] bg-white p-8 text-sm text-[#68756e]">Loading fleet data…</div>
+      ) : vehicles.length === 0 && !error ? (
+        <div className="rounded-xl border border-dashed border-[#d6ddd5] bg-white p-10 text-center">
+          <Truck aria-hidden="true" className="mx-auto h-8 w-8 text-[#829187]" />
+          <h2 className="mt-3 font-semibold text-[#33463a]">No vehicles to display</h2>
+          <p className="mt-1 text-sm text-[#626e66]">Real mode needs connected fleet records. Switch to simulation mode to load a sample dataset.</p>
+          <a href="/simulation" className="mt-4 inline-flex min-h-10 items-center rounded-lg bg-[#294337] px-4 text-sm font-medium text-white hover:bg-[#20372b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c96f4a] focus-visible:ring-offset-2">Open simulation settings</a>
+        </div>
+      ) : vehicles.length > 0 && (
+      <div className="overflow-hidden rounded-xl border border-[#e5e8e2] bg-white shadow-[0_1px_3px_rgba(27,39,32,0.04)]">
+        <div className="flex items-center justify-between border-b border-[#edf0eb] px-5 py-4">
+          <div>
+            <h2 className="text-sm font-semibold text-[#2c3d33]">Vehicles</h2>
+            <p className="mt-0.5 text-xs text-[#626e66]">{vehicles.length} {vehicles.length === 1 ? "vehicle" : "vehicles"} in the current fleet view</p>
+          </div>
+          {loading && <span role="status" className="text-xs text-[#626e66]">Updating…</span>}
+        </div>
+        <div className="overflow-x-auto">
         <table className="w-full text-left">
-          <thead>
-            <tr className="border-b text-muted-foreground">
-              <th className="pb-3 font-medium">Vehicle</th>
-              <th className="pb-3 font-medium">Type</th>
-              <th className="pb-3 font-medium">Status</th>
-              <th className="pb-3 font-medium">Position</th>
-              <th className="pb-3 font-medium">ETA</th>
-              <th className="pb-3 font-medium">Driver</th>
-              <th className="pb-3 font-medium">Fuel</th>
+          <thead className="bg-[#f8f9f6]">
+            <tr className="border-b border-[#edf0eb] text-xs text-[#6e7a72]">
+              <th scope="col" className="whitespace-nowrap px-5 py-3 font-medium">Vehicle</th>
+              <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">Type</th>
+              <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">Status</th>
+              <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">Position</th>
+              <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">ETA</th>
+              <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">Driver</th>
+              <th scope="col" className="whitespace-nowrap px-4 py-3 font-medium">Fuel</th>
             </tr>
           </thead>
           <tbody>
             {vehicles.map((v) => (
-              <tr key={v.id} className="border-b hover:bg-muted/50 transition-colors">
-                <td className="py-3">
+              <tr key={v.id} className="border-b border-[#edf0eb] text-sm last:border-0 hover:bg-[#fafbf9]">
+                <td className="whitespace-nowrap px-5 py-3.5">
                   <div className="flex items-center gap-2">
-                    <div className="w-2 h-2 rounded-full bg-logistics-600"></div>
+                    <span className="h-2 w-2 rounded-full bg-[#668b6f]" />
                     <span className="font-medium">{v.license_plate}</span>
                   </div>
                 </td>
-                <td className="py-3 text-muted-foreground">{v.vehicle_type}</td>
-                <td className="py-3"><span className={`px-2 py-1 rounded-full text-xs font-medium ${statusColor(v.status)}`}>{v.status.replace("_", " ")}</span></td>
-                <td className="py-3 text-muted-foreground">{v.lat.toFixed(4)}, {v.lng.toFixed(4)}</td>
-                <td className="py-3 text-muted-foreground">{v.eta ? new Date(v.eta).toLocaleTimeString() : "—"}</td>
-                <td className="py-3 text-muted-foreground">{v.driver_name || "—"}</td>
-                <td className="py-3">
-                  <div className="w-full bg-muted/50 rounded-full h-2">
-                    <div className={`bg-logistics-600 h-2 rounded-full`} style={{ width: `${v.fuel_level}%` }}></div>
+                <td className="whitespace-nowrap px-4 py-3.5 text-[#68756e]">{v.vehicle_type}</td>
+                <td className="whitespace-nowrap px-4 py-3.5"><span className={`rounded-full px-2.5 py-1 text-xs font-medium capitalize ${statusColor(v.status)}`}>{v.status.replaceAll("_", " ")}</span></td>
+                <td className="whitespace-nowrap px-4 py-3.5 text-[#68756e]">{v.lat.toFixed(4)}, {v.lng.toFixed(4)}</td>
+                <td className="whitespace-nowrap px-4 py-3.5 text-[#68756e]">{v.eta ? new Date(v.eta).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "—"}</td>
+                <td className="whitespace-nowrap px-4 py-3.5 text-[#68756e]">{v.driver_name || "—"}</td>
+                <td className="min-w-32 px-4 py-3.5">
+                  <div className="flex items-center gap-2">
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#edf0eb]">
+                      <div className="h-full rounded-full bg-[#668b6f]" style={{ width: `${Math.min(100, Math.max(0, v.fuel_level))}%` }} />
+                    </div>
+                    <span className="w-9 text-right text-xs text-[#68756e]">{v.fuel_level.toFixed(0)}%</span>
                   </div>
-                  <span className="text-xs text-muted-foreground">{v.fuel_level.toFixed(0)}%</span>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      </div>
+      )}
     </div>
   );
 }

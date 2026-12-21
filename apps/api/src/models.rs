@@ -5,6 +5,7 @@ use utoipa::ToSchema;
 
 /// System-wide mode: "real" uses live API data, "simulation" uses the digital twin
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Type, ToSchema)]
+#[serde(rename_all = "lowercase")]
 #[sqlx(rename_all = "lowercase")]
 pub enum SimMode {
     Real,

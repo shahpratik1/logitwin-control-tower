@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
+import { PageShell } from "@/components/layout/page-shell";
+import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "LogiTwin Control Tower",
-  description: "Logistics control tower with real-time fleet, order, and warehouse management. Digital twin simulation enabled.",
+  title: "LogiTwin | Connected logistics operations",
+  description: "A connected logistics operations workspace for fleet, orders, warehouse and digital innovation.",
 };
 
 export default function RootLayout({
@@ -15,7 +17,9 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className={inter.className}>{children}</body>
+      <body className={inter.className}>
+        <PageShell>{children}</PageShell>
+      </body>
     </html>
   );
 }

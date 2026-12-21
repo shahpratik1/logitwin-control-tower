@@ -10,12 +10,13 @@ use axum::{
 };
 use serde::Deserialize;
 use std::sync::Arc;
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, RwLock};
 use uuid::Uuid;
 
 pub struct AppState {
     pub pool: db::DatabasePool,
     pub sim_engine: Arc<Mutex<SimulationEngine>>,
+    pub mode: RwLock<SimMode>,
 }
 
 pub type AppStateRef = Arc<AppState>;
@@ -31,7 +32,10 @@ pub fn routes() -> Router<AppStateRef> {
         .route("/api/v1/orders/:id", get(get_order))
         .route("/api/v1/warehouse", get(get_warehouse))
         .route("/api/v1/warehouse/docks", get(get_docks))
-        .route("/api/v1/simulation/mode", get(get_sim_mode).post(set_sim_mode))
+        .route(
+            "/api/v1/simulation/mode",
+            get(get_sim_mode).post(set_sim_mode),
+        )
         .route("/api/v1/simulation/tick", post(simulation_tick))
         .route("/api/v1/simulation/incident", post(inject_incident))
         .route("/api/v1/simulation/reset", post(reset_simulation))
@@ -77,26 +81,34 @@ pub async fn openapi() -> Json<serde_json::Value> {
     }))
 }
 
-pub async fn get_kpis(State(state): State<AppStateRef>) -> Json<serde_json::Value> {
-    let mode = match std::env::var("MODE") {
-        Ok(m) if m == "simulation" => SimMode::Simulation,
-        _ => SimMode::Real,
-    };
+pub async fn get_kpis(
+    State(state): State<AppStateRef>,
+) -> Result<Json<serde_json::Value>, StatusCode> {
+    let mode = state.mode.read().await.clone();
 
     let vehicle_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM vehicles")
         .fetch_one(&state.pool)
         .await
-        .unwrap_or(0);
+        .map_err(|error| {
+            tracing::error!("KPI vehicle count query error: {:?}", error);
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
     let order_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM orders WHERE status = $1")
         .bind("pending")
         .fetch_one(&state.pool)
         .await
-        .unwrap_or(0);
+        .map_err(|error| {
+            tracing::error!("KPI pending order count query error: {:?}", error);
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
     let delayed_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM orders WHERE status = $1")
         .bind("delayed")
         .fetch_one(&state.pool)
         .await
-        .unwrap_or(0);
+        .map_err(|error| {
+            tracing::error!("KPI delayed order count query error: {:?}", error);
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
 
     let kpis = Kpis {
         on_time_rate: 94.2,
@@ -108,10 +120,12 @@ pub async fn get_kpis(State(state): State<AppStateRef>) -> Json<serde_json::Valu
         mode,
     };
 
-    Json(serde_json::to_value(&kpis).unwrap())
+    Ok(Json(serde_json::to_value(&kpis).unwrap()))
 }
 
-pub async fn get_fleet(State(state): State<AppStateRef>) -> Result<Json<serde_json::Value>, StatusCode> {
+pub async fn get_fleet(
+    State(state): State<AppStateRef>,
+) -> Result<Json<serde_json::Value>, StatusCode> {
     let vehicles: Vec<Vehicle> = sqlx::query_as("SELECT * FROM vehicles")
         .fetch_all(&state.pool)
         .await
@@ -123,7 +137,10 @@ pub async fn get_fleet(State(state): State<AppStateRef>) -> Result<Json<serde_js
     Ok(Json(serde_json::to_value(&vehicles).unwrap()))
 }
 
-pub async fn get_vehicle(Path(id): Path<String>, State(state): State<AppStateRef>) -> Result<Json<Vehicle>, StatusCode> {
+pub async fn get_vehicle(
+    Path(id): Path<String>,
+    State(state): State<AppStateRef>,
+) -> Result<Json<Vehicle>, StatusCode> {
     let vehicle: Option<Vehicle> = sqlx::query_as("SELECT * FROM vehicles WHERE id = $1")
         .bind(id)
         .fetch_optional(&state.pool)
@@ -136,7 +153,9 @@ pub async fn get_vehicle(Path(id): Path<String>, State(state): State<AppStateRef
     }
 }
 
-pub async fn get_orders(State(state): State<AppStateRef>) -> Result<Json<serde_json::Value>, StatusCode> {
+pub async fn get_orders(
+    State(state): State<AppStateRef>,
+) -> Result<Json<serde_json::Value>, StatusCode> {
     let orders: Vec<Order> = sqlx::query_as("SELECT * FROM orders LIMIT 100")
         .fetch_all(&state.pool)
         .await
@@ -164,7 +183,7 @@ pub async fn create_order(
     Json(payload): Json<CreateOrderBody>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
     let id = Uuid::new_v4().to_string();
-    let order_number = format!("ORD-{:04}", rand::random::<u32>() % 10000);
+    let order_number = format!("ORD-{}", Uuid::new_v4().simple());
 
     sqlx::query(
         r#"
@@ -172,6 +191,7 @@ pub async fn create_order(
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
         "#,
     )
+    .bind(id.clone())
     .bind(order_number.clone())
     .bind(payload.customer)
     .bind(payload.origin)
@@ -182,7 +202,6 @@ pub async fn create_order(
     .bind::<Option<String>>(None)
     .bind::<Option<String>>(None)
     .bind::<Option<String>>(None)
-    .bind(id.clone())
     .bind(payload.weight_kg)
     .bind(payload.priority.clone())
     .execute(&state.pool)
@@ -197,7 +216,10 @@ pub async fn create_order(
     })))
 }
 
-pub async fn get_order(Path(id): Path<String>, State(state): State<AppStateRef>) -> Result<Json<Order>, StatusCode> {
+pub async fn get_order(
+    Path(id): Path<String>,
+    State(state): State<AppStateRef>,
+) -> Result<Json<Order>, StatusCode> {
     let order: Option<Order> = sqlx::query_as("SELECT * FROM orders WHERE id = $1")
         .bind(id)
         .fetch_optional(&state.pool)
@@ -210,29 +232,36 @@ pub async fn get_order(Path(id): Path<String>, State(state): State<AppStateRef>)
     }
 }
 
-pub async fn get_warehouse(State(state): State<AppStateRef>) -> Json<serde_json::Value> {
+pub async fn get_warehouse(
+    State(state): State<AppStateRef>,
+) -> Result<Json<serde_json::Value>, StatusCode> {
     let warehouses: Vec<Warehouse> = sqlx::query_as("SELECT * FROM warehouses")
         .fetch_all(&state.pool)
         .await
-        .unwrap_or_default();
+        .map_err(|error| {
+            tracing::error!("Warehouse query error: {:?}", error);
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
 
-    Json(serde_json::to_value(&warehouses).unwrap())
+    Ok(Json(serde_json::to_value(&warehouses).unwrap()))
 }
 
-pub async fn get_docks(State(state): State<AppStateRef>) -> Json<serde_json::Value> {
+pub async fn get_docks(
+    State(state): State<AppStateRef>,
+) -> Result<Json<serde_json::Value>, StatusCode> {
     let docks: Vec<Dock> = sqlx::query_as("SELECT * FROM docks ORDER BY warehouse_id, dock_number")
         .fetch_all(&state.pool)
         .await
-        .unwrap_or_default();
+        .map_err(|error| {
+            tracing::error!("Dock query error: {:?}", error);
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
 
-    Json(serde_json::to_value(&docks).unwrap())
+    Ok(Json(serde_json::to_value(&docks).unwrap()))
 }
 
-pub async fn get_sim_mode(State(_state): State<AppStateRef>) -> Json<serde_json::Value> {
-    let mode = match std::env::var("MODE") {
-        Ok(m) if m == "simulation" => "simulation",
-        _ => "real",
-    };
+pub async fn get_sim_mode(State(state): State<AppStateRef>) -> Json<serde_json::Value> {
+    let mode = state.mode.read().await.to_string();
     Json(serde_json::json!({ "mode": mode }))
 }
 
@@ -241,10 +270,31 @@ pub struct SetSimModeBody {
     pub mode: String,
 }
 
-pub async fn set_sim_mode(State(_state): State<AppStateRef>, Json(payload): Json<SetSimModeBody>) -> Json<serde_json::Value> {
-    let mode = if payload.mode == "simulation" { "simulation" } else { "real" };
-    tracing::info!("Simulation mode set to: {}", mode);
-    Json(serde_json::json!({ "mode": mode, "message": format!("Switched to {} mode", mode) }))
+pub async fn set_sim_mode(
+    State(state): State<AppStateRef>,
+    Json(payload): Json<SetSimModeBody>,
+) -> Result<Json<serde_json::Value>, StatusCode> {
+    let mode = match payload.mode.as_str() {
+        "real" => SimMode::Real,
+        "simulation" => SimMode::Simulation,
+        _ => return Err(StatusCode::BAD_REQUEST),
+    };
+
+    if mode == SimMode::Simulation {
+        simulation::seed_simulation(&state.pool)
+            .await
+            .map_err(|error| {
+                tracing::error!("Could not initialize simulation data: {:?}", error);
+                StatusCode::INTERNAL_SERVER_ERROR
+            })?;
+    }
+
+    let mode_name = mode.to_string();
+    *state.mode.write().await = mode;
+    tracing::info!("Simulation mode set to: {}", mode_name);
+    Ok(Json(
+        serde_json::json!({ "mode": mode_name, "message": format!("Switched to {} mode", mode_name) }),
+    ))
 }
 
 #[derive(Deserialize)]
@@ -253,12 +303,13 @@ pub struct SimTickBody {}
 pub async fn simulation_tick(State(state): State<AppStateRef>) -> Json<serde_json::Value> {
     let tick_id = state.sim_engine.lock().await.tick().await;
     let events = simulation::generate_tick_events().await;
+    let mode = state.mode.read().await.to_string();
 
     Json(serde_json::json!({
         "tick_id": tick_id,
         "events_generated": events.len() as i32,
         "events": events,
-        "mode": std::env::var("MODE").unwrap_or_else(|_| "real".to_string()),
+        "mode": mode,
         "timestamp": chrono::Utc::now().to_rfc3339(),
     }))
 }
@@ -270,7 +321,10 @@ pub struct InjectIncidentBody {
     pub severity: String,
 }
 
-pub async fn inject_incident(State(_state): State<AppStateRef>, Json(payload): Json<InjectIncidentBody>) -> Json<serde_json::Value> {
+pub async fn inject_incident(
+    State(_state): State<AppStateRef>,
+    Json(payload): Json<InjectIncidentBody>,
+) -> Json<serde_json::Value> {
     tracing::info!("Incident injected: {:?}", payload);
     Json(serde_json::json!({
         "incident_id": Uuid::new_v4().to_string(),

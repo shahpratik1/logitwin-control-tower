@@ -32,7 +32,7 @@ impl Default for SimulationEngine {
 }
 
 pub async fn generate_tick_events() -> Vec<String> {
-    let mut rng = thread_rng();
+    let mut rng = StdRng::from_entropy();
     let mut events = Vec::new();
 
     let event_types = [
@@ -53,7 +53,20 @@ pub async fn generate_tick_events() -> Vec<String> {
 }
 
 pub async fn seed_simulation(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
-    let mut rng = thread_rng();
+    let existing_records: i64 = sqlx::query_scalar(
+        "SELECT (SELECT COUNT(*) FROM warehouses) + (SELECT COUNT(*) FROM vehicles) + (SELECT COUNT(*) FROM orders)",
+    )
+    .fetch_one(pool)
+    .await?;
+
+    if existing_records > 0 {
+        tracing::info!(
+            "Simulation seed skipped because the database already contains operational records"
+        );
+        return Ok(());
+    }
+
+    let mut rng = StdRng::from_entropy();
 
     // Seed warehouses
     let warehouses = vec![
@@ -65,8 +78,13 @@ pub async fn seed_simulation(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
 
     for (name, location, capacity) in warehouses {
         let id = Uuid::new_v4().to_string();
-        let utilization: i32 = rng.gen_range(40..90);
-        let status = if utilization > 80 { "congested" } else { "normal" };
+        let utilization_percent: i32 = rng.gen_range(40..90);
+        let current_utilization = capacity * utilization_percent / 100;
+        let status = if utilization_percent > 80 {
+            "congested"
+        } else {
+            "normal"
+        };
 
         sqlx::query(
             r#"
@@ -79,7 +97,7 @@ pub async fn seed_simulation(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
         .bind(name)
         .bind(location)
         .bind(capacity)
-        .bind(utilization)
+        .bind(current_utilization)
         .bind(status)
         .execute(pool)
         .await?;
@@ -93,7 +111,7 @@ pub async fn seed_simulation(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
         .fetch_all(pool)
         .await?;
 
-    for i in 0..20 {
+    for _ in 0..20 {
         let id = Uuid::new_v4().to_string();
         let plate = format!("{}-{}", "SL", rng.gen_range(1000..9999));
         let vtype = vehicle_types.choose(&mut rng).unwrap().to_string();
@@ -101,8 +119,6 @@ pub async fn seed_simulation(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
         let lat = 48.0 + rng.gen_range(0.0..5.0);
         let lng = 8.0 + rng.gen_range(0.0..10.0);
         let fuel = rng.gen_range(30.0..100.0);
-        let wh_id = warehouse_ids.choose(&mut rng).cloned();
-
         sqlx::query(
             r#"
             INSERT INTO vehicles (id, license_plate, vehicle_type, status, lat, lng, eta, current_order_id, driver_name, fuel_level, last_updated)
@@ -125,13 +141,17 @@ pub async fn seed_simulation(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
         .await?;
     }
 
-    tracing::info!("Vehicles seeded: {}", warehouse_ids.len());
+    tracing::info!("Vehicles seeded: 20");
 
     // Seed docks
     for wh_id in &warehouse_ids {
         for dock_num in 1..=8 {
             let id = Uuid::new_v4().to_string();
-            let status = if rng.gen_bool(0.3) { "occupied" } else { "available" };
+            let status = if rng.gen_bool(0.3) {
+                "occupied"
+            } else {
+                "available"
+            };
 
             sqlx::query(
                 r#"
@@ -152,12 +172,18 @@ pub async fn seed_simulation(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
 
     // Seed orders
     let customers = [
-        "BMW Group", "Mercedes-Benz", "Volkswagen", "Siemens", "Bosch",
-        "Schaeffler", "ZF Friedrichshafen", "Continental",
+        "BMW Group",
+        "Mercedes-Benz",
+        "Volkswagen",
+        "Siemens",
+        "Bosch",
+        "Schaeffler",
+        "ZF Friedrichshafen",
+        "Continental",
     ];
     let origins = ["Ulm", "Stuttgart", "Munich", "Bremen", "Katowice"];
     let destinations = ["Berlin", "Hamburg", "Frankfurt", "Nuremberg", "Dresden"];
-    let order_statuses = ["pending", "assigned", "in_transit", "delivered"];
+    let order_statuses = ["pending", "assigned", "in_transit", "delivered", "delayed"];
     let priorities = ["low", "normal", "high", "express"];
 
     for i in 0..50 {

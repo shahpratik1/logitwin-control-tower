@@ -8,30 +8,40 @@ use axum::{
     Router,
 };
 use std::net::SocketAddr;
+use std::str::FromStr;
 use std::sync::Arc;
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, RwLock};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 #[tokio::main]
 async fn main() {
     tracing_subscriber::registry()
         .with(tracing_subscriber::EnvFilter::new(
-            std::env::var("RUST_LOG").unwrap_or_else(|_| "logitwin_api=debug,tower_http=debug".into()),
+            std::env::var("RUST_LOG")
+                .unwrap_or_else(|_| "logitwin_api=debug,tower_http=debug".into()),
         ))
         .with(tracing_subscriber::fmt::layer())
         .init();
 
     let database_url = std::env::var("DATABASE_URL").unwrap_or_else(|_| "logitwin.db".to_string());
-    let mode = std::env::var("MODE").unwrap_or_else(|_| "real".to_string());
+    let mode_name = std::env::var("MODE").unwrap_or_else(|_| "real".to_string());
+    let mode = models::SimMode::from_str(&mode_name)
+        .unwrap_or_else(|error| panic!("invalid MODE configuration: {error}"));
 
-    let pool = db::create_pool(&database_url).await.expect("failed to create db pool");
+    let pool = db::create_pool(&database_url)
+        .await
+        .expect("failed to create db pool");
 
     // Run migrations
-    db::run_migrations(&pool).await.expect("failed to run migrations");
+    db::run_migrations(&pool)
+        .await
+        .expect("failed to run migrations");
 
     // Seed mock data if in simulation mode
-    if mode == "simulation" {
-        simulation::seed_simulation(&pool).await.expect("failed to seed simulation");
+    if mode == models::SimMode::Simulation {
+        simulation::seed_simulation(&pool)
+            .await
+            .expect("failed to seed simulation");
     }
 
     let sim_engine = Arc::new(Mutex::new(simulation::SimulationEngine::new()));
@@ -61,7 +71,11 @@ async fn main() {
         .route("/api/v1/simulation/reset", post(routes::reset_simulation))
         // CORS + state
         .layer(tower_http::cors::CorsLayer::permissive())
-        .with_state(Arc::new(routes::AppState { pool, sim_engine }));
+        .with_state(Arc::new(routes::AppState {
+            pool,
+            sim_engine,
+            mode: RwLock::new(mode),
+        }));
 
     let addr = SocketAddr::from(([0, 0, 0, 0], 8080));
     tracing::info!("listening on {}", addr);

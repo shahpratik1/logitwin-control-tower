@@ -6,11 +6,11 @@ help: ## Show this help message
 
 run: ## Start the full stack locally (API + frontend)
 	@echo "🚀 Starting LogiTwin Control Tower..."
-	@cd apps/api && cargo run & \
+	@cd apps/api && DATABASE_URL=logitwin-demo.db MODE=simulation cargo run & \
 	  cd apps/web && npm run dev
 
 run-api: ## Start only the Rust API backend
-	@cd apps/api && cargo run
+	@cd apps/api && DATABASE_URL=logitwin-demo.db MODE=simulation cargo run
 
 run-web: ## Start only the Next.js frontend
 	@cd apps/web && npm run dev
@@ -39,7 +39,7 @@ build: ## Build everything for production
 
 demo: ## Run demo mode (simulation enabled)
 	@echo "🧬 Starting in Digital Twin mode..."
-	@cd apps/api && MODE=simulation cargo run &
+	@cd apps/api && DATABASE_URL=logitwin-demo.db MODE=simulation cargo run &
 	@cd apps/web && npm run dev
 
 docker-up: ## Start with Docker Compose
@@ -51,7 +51,7 @@ docker-down: ## Stop Docker Compose
 	docker-compose down
 
 seed: ## Seed simulation data into the database
-	@cd apps/api && MODE=simulation cargo run
+	@cd apps/api && DATABASE_URL=logitwin-demo.db MODE=simulation cargo run
 
 clean: ## Clean build artifacts
 	@cd apps/api && cargo clean

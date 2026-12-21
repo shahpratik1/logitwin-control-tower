@@ -14,31 +14,36 @@ The Rust backend API has been fixed and is now compiling and running successfull
 
 ## 🚀 Running the Backend API
 
-### Option 1: With Simulation Mode (Recommended for testing)
+For a working local workspace with sample fleet, orders, warehouses and docks, start the API in **simulation mode**. A new empty database is seeded once; subsequent restarts keep the existing records.
 
 ```bash
 cd apps/api
 
-# Create database file
-touch logitwin.db
-
-# Run with simulation data
-DATABASE_URL=logitwin.db MODE=simulation cargo run --release
+DATABASE_URL=logitwin-demo.db MODE=simulation cargo run --release
 ```
 
-### Option 2: Real Mode
+The API will start on `http://localhost:8080`. Then start the frontend in another terminal:
+
+```bash
+cd apps/web
+npm install
+npm run dev
+```
+
+Open `http://localhost:3000`. If you open the web app from another device on your network, the browser connects to port 8080 on the same host by default. Set `NEXT_PUBLIC_API_URL` before starting Next.js to use a different API host.
+
+### Real integrations
+
+`MODE=real` does not generate sample records. The API currently provides SQLite-backed fleet, orders and warehouse endpoints; connect or import your operational data into that database before using real mode. Switching to simulation mode seeds the sample dataset only when the operational tables are empty, and does not overwrite existing records.
 
 ```bash
 cd apps/api
-
-# Create database file
-touch logitwin.db
-
-# Run in real mode
 DATABASE_URL=logitwin.db MODE=real cargo run --release
 ```
 
-The API will start on `http://localhost:8080`
+The demo database is separate from `logitwin.db`, so generated demo records do not mix with local real-mode data. It persists across restarts and is seeded once.
+
+For a containerized demo, `docker compose up --build` starts the API with a persistent SQLite volume and simulation data.
 
 ## 📡 Testing the API
 
@@ -116,11 +121,10 @@ logitwin-control-tower/
 ## 🐛 Troubleshooting
 
 ### Database Error: "unable to open database file"
-**Solution:** Create the database file first:
-```bash
-cd apps/api
-touch logitwin.db
-```
+**Solution:** Ensure the directory in `DATABASE_URL` exists and is writable by the API process. The default local `logitwin.db` is relative to `apps/api`.
+
+### Fleet, orders or warehouse views are empty
+Confirm the API health check at `http://localhost:8080/health`. A fresh database in real mode has no sample records. For a demo, restart the API with `MODE=simulation`; it seeds the sample data once if the operational tables are empty. The frontend displays API connection errors separately from a successful empty-data response.
 
 ### Port 8080 already in use
 **Solution:** Kill the process or change the port:

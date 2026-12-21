@@ -25,8 +25,8 @@ export function GlassCard({
     <div
       {...props}
       className={cn(
-        "relative rounded-2xl bg-white/30 backdrop-blur-md border border-white/30 shadow-sm",
-        hover && "hover:shadow-xl hover:bg-white/90 transition-all duration-300",
+        "relative rounded-xl border border-[#e5e8e2] bg-white shadow-[0_1px_3px_rgba(27,39,32,0.04)]",
+        hover && "transition-shadow duration-200 hover:shadow-md",
         paddingClasses[padding],
         className
       )}
@@ -55,8 +55,8 @@ export function GlassCardHeader({
       className={cn("flex flex-row items-center justify-between mb-4", className)}
     >
       <div>
-        <h3 className="text-sm font-semibold text-slate-900 tracking-tight">{title}</h3>
-        {subtitle && <p className="text-xs text-slate-500">{subtitle}</p>}
+        <h3 className="text-sm font-semibold tracking-tight text-[#2c3d33]">{title}</h3>
+        {subtitle && <p className="text-xs text-[#626e66]">{subtitle}</p>}
       </div>
       {action && <div className="ml-2">{action}</div>}
     </div>

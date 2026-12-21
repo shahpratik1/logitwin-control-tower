@@ -1,5 +1,6 @@
 # Rust
 /target/
+apps/api/target/
 Cargo.lock
 
 # Node

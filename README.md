@@ -185,7 +185,7 @@ logitwin-control-tower/
 ├── docker-compose.yml       # API container and persistent demo database
 ├── Makefile                 # Development shortcuts
 ├── README.md
-└── pitch-deck.md            # Recruiter pitch deck
+└── pitch-deck.md
 ```
 
 ---
@@ -206,15 +206,6 @@ npm run build
 # Or everything at once
 make test
 ```
-
----
-
-## 👨‍💻 About Me
-
-**Pratik Shah** — Full-stack engineer with a focus on systems programming (Rust) and modern web development (Next.js). This project demonstrates an end-to-end logistics prototype spanning frontend, backend, SQLite persistence, simulation, and testing.
-
-- **GitHub:** https://github.com/shahpratik1
-- **Repo:** https://github.com/shahpratik1/logitwin-control-tower
 
 ---
 

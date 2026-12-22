@@ -1,4 +1,3 @@
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::Type;
 use utoipa::ToSchema;
@@ -70,6 +69,7 @@ pub struct Vehicle {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type, ToSchema)]
 #[sqlx(rename_all = "lowercase")]
+#[allow(dead_code)]
 pub enum VehicleStatus {
     Idle,
     EnRoute,
@@ -130,6 +130,7 @@ pub struct Order {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type, ToSchema)]
 #[sqlx(rename_all = "lowercase")]
+#[allow(dead_code)]
 pub enum OrderStatus {
     Pending,
     Assigned,
@@ -172,6 +173,7 @@ impl FromStr for OrderStatus {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type, ToSchema)]
 #[sqlx(rename_all = "lowercase")]
+#[allow(dead_code)]
 pub enum Priority {
     Low,
     Normal,
@@ -242,6 +244,7 @@ pub struct InnovationAssessment {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type, ToSchema)]
 #[sqlx(rename_all = "lowercase")]
+#[allow(dead_code)]
 pub enum WarehouseStatus {
     Normal,
     Congested,
@@ -281,6 +284,7 @@ pub struct Dock {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type, ToSchema)]
 #[sqlx(rename_all = "lowercase")]
+#[allow(dead_code)]
 pub enum DockStatus {
     Available,
     Occupied,
@@ -317,11 +321,13 @@ impl FromStr for DockStatus {
 // ============================================================================
 
 #[derive(Debug, Deserialize, ToSchema)]
+#[allow(dead_code)]
 pub struct SetSimMode {
     pub mode: SimMode,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
+#[allow(dead_code)]
 pub struct InjectIncident {
     pub incident_type: String,
     pub target_id: Option<String>,
@@ -329,6 +335,7 @@ pub struct InjectIncident {
 }
 
 #[derive(Debug, Serialize, ToSchema)]
+#[allow(dead_code)]
 pub struct SimulationTick {
     pub tick_id: u64,
     pub events_generated: i32,
@@ -349,6 +356,7 @@ pub struct SimulationEvent {
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
+#[allow(dead_code)]
 pub struct CreateOrder {
     pub customer: String,
     pub origin: String,

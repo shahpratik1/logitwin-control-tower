@@ -1,7 +1,6 @@
 # Rust
 /target/
 apps/api/target/
-Cargo.lock
 
 # Node
 node_modules/
@@ -12,6 +11,9 @@ build/
 .env.development.local
 .env.test.local
 .env.production.local
+
+# TypeScript incremental build info
+*.tsbuildinfo
 
 # IDE
 .idea/

@@ -502,6 +502,7 @@ struct SimVehicleState {
     fuel_level: f64,
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn insert_simulation_event(
     tx: &mut Transaction<'_, Sqlite>,
     tick_id: Option<i64>,

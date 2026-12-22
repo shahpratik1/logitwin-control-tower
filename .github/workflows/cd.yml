@@ -5,12 +5,16 @@ on:
     branches: [main]
 
 jobs:
-  notify:
+  build-and-verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build verification
+      - name: Validate Compose config
+        run: docker compose config --quiet
+      - name: Build API image
+        run: docker build -t logitwin-api:ci ./apps/api
+      - name: Notify
         run: |
-          echo "✅ Build verified on push to main"
+          echo "✅ CD: Compose config valid and API image built on push to main"
           echo "📦 Deploy locally with: make docker-up"
           echo "🔗 Repo: https://github.com/shahpratik1/logitwin-control-tower"

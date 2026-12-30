@@ -1,0 +1,7 @@
+target/
+*.rs.bak
+.env
+.env.local
+.git/
+.gitignore
+README.md

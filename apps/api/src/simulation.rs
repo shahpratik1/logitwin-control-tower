@@ -86,7 +86,15 @@ pub async fn seed_simulation(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
         .fetch_all(pool)
         .await?;
 
-    for _ in 0..20 {
+    // Fictional driver names for the demo fleet
+    let drivers = [
+        "Anna Becker", "Jonas Weber", "Piotr Nowak", "Lena Hoffmann", "Marek Zielinski",
+        "Felix Wagner", "Katarzyna Wojcik", "Lukas Schmidt", "Sofia Keller", "Tomasz Kaminski",
+        "Mia Schulz", "David Richter", "Agnieszka Lewandowska", "Paul Krause", "Elif Yilmaz",
+        "Niklas Braun", "Julia Neumann", "Krzysztof Mazur", "Laura Fischer", "Emil Vogel",
+    ];
+
+    for driver in drivers {
         let id = Uuid::new_v4().to_string();
         let plate = format!("{}-{}", "SL", rng.gen_range(1000..9999));
         let vtype = vehicle_types.choose(&mut rng).unwrap().to_string();
@@ -94,6 +102,10 @@ pub async fn seed_simulation(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
         let lat = 48.0 + rng.gen_range(0.0..5.0);
         let lng = 8.0 + rng.gen_range(0.0..10.0);
         let fuel = rng.gen_range(30.0..100.0);
+        // Idle vehicles have no trip, so no arrival time
+        let eta = (status != "idle").then(|| {
+            (chrono::Utc::now() + chrono::Duration::minutes(rng.gen_range(30..600))).to_rfc3339()
+        });
         sqlx::query(
             r#"
             INSERT INTO vehicles (id, license_plate, vehicle_type, status, lat, lng, eta, current_order_id, driver_name, fuel_level, last_updated)
@@ -107,9 +119,9 @@ pub async fn seed_simulation(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
         .bind(status)
         .bind(lat)
         .bind(lng)
+        .bind(eta)
         .bind::<Option<String>>(None)
-        .bind::<Option<String>>(None)
-        .bind::<Option<String>>(None)
+        .bind(driver)
         .bind(fuel)
         .bind(chrono::Utc::now().to_rfc3339())
         .execute(pool)
@@ -214,6 +226,28 @@ mod tests {
         assert_eq!(next_vehicle_status("loading"), Some("unloading"));
         assert_eq!(next_vehicle_status("unloading"), Some("idle"));
         assert_eq!(next_vehicle_status("maintenance"), None);
+    }
+
+    #[tokio::test]
+    async fn seeded_fleet_has_drivers_and_arrival_times() {
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("in-memory database should open");
+        db::run_migrations(&pool)
+            .await
+            .expect("schema migrations should succeed");
+        super::seed_simulation(&pool).await.expect("seed should succeed");
+
+        let incomplete: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM vehicles WHERE driver_name IS NULL OR (eta IS NULL AND status <> 'idle')",
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("fleet should be queryable");
+
+        assert_eq!(incomplete, 0);
     }
 
     #[tokio::test]

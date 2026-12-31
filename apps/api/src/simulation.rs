@@ -80,7 +80,11 @@ pub async fn seed_simulation(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
 
     // Seed vehicles
     let vehicle_types = ["Semi-Trailer", "Box Truck", "Refrigerated Truck", "Flatbed"];
-    let statuses = ["idle", "en_route", "loading", "unloading"];
+    // Mostly vehicles on a trip, two idle out of twenty
+    let statuses = [
+        "en_route", "en_route", "loading", "en_route", "unloading", "en_route", "loading",
+        "en_route", "unloading", "idle",
+    ];
 
     let warehouse_ids: Vec<String> = sqlx::query_scalar("SELECT id FROM warehouses")
         .fetch_all(pool)
@@ -94,11 +98,10 @@ pub async fn seed_simulation(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
         "Niklas Braun", "Julia Neumann", "Krzysztof Mazur", "Laura Fischer", "Emil Vogel",
     ];
 
-    for driver in drivers {
+    for (driver, &status) in drivers.into_iter().zip(statuses.iter().cycle()) {
         let id = Uuid::new_v4().to_string();
         let plate = format!("{}-{}", "SL", rng.gen_range(1000..9999));
         let vtype = vehicle_types.choose(&mut rng).unwrap().to_string();
-        let status = *statuses.choose(&mut rng).unwrap();
         let lat = 48.0 + rng.gen_range(0.0..5.0);
         let lng = 8.0 + rng.gen_range(0.0..10.0);
         let fuel = rng.gen_range(30.0..100.0);

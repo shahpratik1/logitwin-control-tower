@@ -8,6 +8,7 @@
 > Hosted on a free tier with synthetic data. After 15 idle minutes the first visit takes about a minute; if the dashboard cannot reach the API, refresh shortly after. There is no login, so visitors share and can change the demo data, which resets when the service restarts.
 
 **Video walkthrough (2 min, with voice-over):** 
+
 https://github.com/user-attachments/assets/f7f3f189-212b-4e69-ae22-533768e716ad
 
 ---

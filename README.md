@@ -6,7 +6,7 @@
 
 **Live demo:** https://logitwin-web.onrender.com
 
-**Video walkthrough (2 min, with voice-over):** [docs/video/logitwin-walkthrough.mp4](docs/video/logitwin-walkthrough.mp4)
+**Video walkthrough (2 min, with voice-over):** [download the MP4 (4 MB)](https://github.com/shahpratik1/logitwin-control-tower/raw/main/docs/video/logitwin-walkthrough.mp4)
 
 > Hosted on a free tier with synthetic data. After 15 idle minutes the first visit takes about a minute; if the dashboard cannot reach the API, refresh shortly after. There is no login, so visitors share and can change the demo data, which resets when the service restarts.
 

@@ -82,8 +82,16 @@ pub async fn seed_simulation(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
     let vehicle_types = ["Semi-Trailer", "Box Truck", "Refrigerated Truck", "Flatbed"];
     // Mostly vehicles on a trip, two idle out of twenty
     let statuses = [
-        "en_route", "en_route", "loading", "en_route", "unloading", "en_route", "loading",
-        "en_route", "unloading", "idle",
+        "en_route",
+        "en_route",
+        "loading",
+        "en_route",
+        "unloading",
+        "en_route",
+        "loading",
+        "en_route",
+        "unloading",
+        "idle",
     ];
 
     let warehouse_ids: Vec<String> = sqlx::query_scalar("SELECT id FROM warehouses")
@@ -92,10 +100,26 @@ pub async fn seed_simulation(pool: &Pool<Sqlite>) -> Result<(), sqlx::Error> {
 
     // Fictional driver names for the demo fleet
     let drivers = [
-        "Anna Becker", "Jonas Weber", "Piotr Nowak", "Lena Hoffmann", "Marek Zielinski",
-        "Felix Wagner", "Katarzyna Wojcik", "Lukas Schmidt", "Sofia Keller", "Tomasz Kaminski",
-        "Mia Schulz", "David Richter", "Agnieszka Lewandowska", "Paul Krause", "Elif Yilmaz",
-        "Niklas Braun", "Julia Neumann", "Krzysztof Mazur", "Laura Fischer", "Emil Vogel",
+        "Anna Becker",
+        "Jonas Weber",
+        "Piotr Nowak",
+        "Lena Hoffmann",
+        "Marek Zielinski",
+        "Felix Wagner",
+        "Katarzyna Wojcik",
+        "Lukas Schmidt",
+        "Sofia Keller",
+        "Tomasz Kaminski",
+        "Mia Schulz",
+        "David Richter",
+        "Agnieszka Lewandowska",
+        "Paul Krause",
+        "Elif Yilmaz",
+        "Niklas Braun",
+        "Julia Neumann",
+        "Krzysztof Mazur",
+        "Laura Fischer",
+        "Emil Vogel",
     ];
 
     for (driver, &status) in drivers.into_iter().zip(statuses.iter().cycle()) {
@@ -241,7 +265,9 @@ mod tests {
         db::run_migrations(&pool)
             .await
             .expect("schema migrations should succeed");
-        super::seed_simulation(&pool).await.expect("seed should succeed");
+        super::seed_simulation(&pool)
+            .await
+            .expect("seed should succeed");
 
         let incomplete: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM vehicles WHERE driver_name IS NULL OR (eta IS NULL AND status <> 'idle')",
